@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Navigation, Shield, Zap, MapPin, ArrowRight, AlertTriangle, Clock, Route, Car, Bike, Footprints, Siren } from 'lucide-react';
 import useAppStore from '../../store/useAppStore';
 import Button from '../../components/ui/Button';
-import { getRiskScore, getSeverityColor } from '../../utils/helpers';
+import { getSeverityColor } from '../../utils/helpers';
+import { useZoneRisk } from '../../hooks/useZoneRisk';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -126,7 +127,7 @@ function LocationInput({ value, onChange, onSelectCoords, placeholder, icon: Ico
 }
 
 export default function RoutingPanel({ mapRef }) {
-  const { routingPanelOpen, setRoutingPanelOpen, liveIncidents, userLocation } = useAppStore();
+  const { routingPanelOpen, setRoutingPanelOpen, liveIncidents, userLocation, viewport } = useAppStore();
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [originCoordsState, setOriginCoordsState] = useState(null);   // [lng, lat] from suggestion
@@ -141,7 +142,8 @@ export default function RoutingPanel({ mapRef }) {
 
   const { setNavigation, setJourneyActive, setJourneyCompleted, journeyActive, journeyCompleted, clearNavigation } = useAppStore();
 
-  const riskScore = getRiskScore(liveIncidents);
+  const { data: zoneRiskData, isLoading: riskLoading } = useZoneRisk(viewport?.lat, viewport?.lng);
+  const areaRiskScore = zoneRiskData?.zone_risk || 0;
 
   const startJourney = () => {
     if (!routes || !activeRoute) return;
@@ -713,16 +715,22 @@ export default function RoutingPanel({ mapRef }) {
                   <div className="bg-white/4 border border-white/8 rounded-xl p-3 text-left">
                     <p className="text-white/50 text-xs mb-2 font-semibold">Current Area Risk</p>
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${riskScore}%`,
-                            backgroundColor: riskScore > 70 ? '#EF4444' : riskScore > 40 ? '#F59E0B' : '#10B981',
-                          }}
-                        />
-                      </div>
-                      <span className="text-white/70 text-xs font-bold w-8">{riskScore}%</span>
+                        {riskLoading ? (
+                            <span className="text-white/70 text-xs animate-pulse">Calculating area risk score...</span>
+                        ) : (
+                          <>
+                            <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{
+                                  width: `${areaRiskScore}%`,
+                                  backgroundColor: areaRiskScore > 70 ? '#EF4444' : areaRiskScore > 40 ? '#F59E0B' : '#10B981',
+                                }}
+                              />
+                            </div>
+                            <span className="text-white/70 text-xs font-bold w-8">{areaRiskScore}%</span>
+                          </>
+                      )}
                     </div>
                   </div>
                 </div>

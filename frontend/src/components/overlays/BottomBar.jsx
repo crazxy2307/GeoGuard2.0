@@ -3,19 +3,20 @@ import { motion } from 'framer-motion';
 import { Plus, Siren, Navigation, Share2 } from 'lucide-react';
 import { usersApi } from '../../services/api';
 import useAppStore from '../../store/useAppStore';
-import { getRiskScore } from '../../utils/helpers';
 import LocationSharePanel from '../../features/share/LocationSharePanel';
+import { useZoneRisk } from '../../hooks/useZoneRisk';
 
 export default function BottomBar() {
-  const { liveIncidents, setReportPanelOpen, setSosActive, sosActive, isAuthenticated, shareActive } = useAppStore();
+  const { liveIncidents, setReportPanelOpen, setSosActive, sosActive, isAuthenticated, shareActive, viewport } = useAppStore();
   const [sharePanelOpen, setSharePanelOpen] = useState(false);
 
-  const riskScore = getRiskScore(liveIncidents);
+  const { data: zoneRiskData, isLoading } = useZoneRisk(viewport?.lat, viewport?.lng);
+  const riskScore = zoneRiskData?.zone_risk || 0;
+  
   const riskColor = riskScore > 70 ? '#EF4444' : riskScore > 40 ? '#F59E0B' : '#10B981';
-  const maxSeverity = liveIncidents.length > 0 ? Math.max(...liveIncidents.map((i) => i.severity)) : 0;
-  const riskExplain = liveIncidents.length === 0
-    ? 'No active incidents'
-    : `${liveIncidents.length} incident${liveIncidents.length !== 1 ? 's' : ''} · max sev ${maxSeverity}`;
+  const factorsText = isLoading 
+    ? 'Calculating risk...' 
+    : (zoneRiskData?.factors?.length > 0 ? zoneRiskData.factors.join(' · ') : 'Normal conditions');
 
   return (
     <>
@@ -27,20 +28,20 @@ export default function BottomBar() {
       >
         <div className="flex items-center gap-3 bg-surface/95 backdrop-blur-2xl border border-white/10 rounded-2xl px-4 py-3 shadow-card">
           {/* Risk Score */}
-          <div className="flex items-center gap-2 pr-3 border-r border-white/10">
+          <div className="flex items-center gap-2 pr-3 border-r border-white/10" title={factorsText}>
             <div className="relative w-8 h-8">
               <svg className="w-8 h-8 -rotate-90" viewBox="0 0 32 32">
                 <circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="3" />
                 <circle
                   cx="16" cy="16" r="12" fill="none"
-                  stroke={riskColor}
+                  stroke={isLoading ? 'rgba(255,255,255,0.2)' : riskColor}
                   strokeWidth="3"
                   strokeDasharray={`${(riskScore / 100) * 75.4} 75.4`}
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold" style={{ color: riskColor }}>
-                {riskScore}
+              <span className={`absolute inset-0 flex items-center justify-center text-[8px] font-bold ${isLoading ? 'animate-pulse' : ''}`} style={{ color: isLoading ? 'white' : riskColor }}>
+                {isLoading ? '...' : riskScore}
               </span>
             </div>
             <div>
@@ -48,7 +49,7 @@ export default function BottomBar() {
               <div className="text-xs font-semibold" style={{ color: riskColor }}>
                 {riskScore > 70 ? 'High' : riskScore > 40 ? 'Medium' : 'Low'}
               </div>
-              <div className="text-[9px] text-white/30 max-w-[90px] truncate">{riskExplain}</div>
+              <div className="text-[9px] text-white/30 max-w-[90px] truncate">{factorsText}</div>
             </div>
           </div>
 

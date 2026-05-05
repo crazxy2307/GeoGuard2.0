@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, TrendingUp, BarChart2, PieChart, Activity } from 'lucide-react';
+import { X, TrendingUp, BarChart2, PieChart, Activity, AlertTriangle } from 'lucide-react';
 import {
   BarChart, Bar, LineChart, Line, PieChart as RePieChart, Pie, Cell,
   XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart,
@@ -7,7 +7,7 @@ import {
 import useAppStore from '../../store/useAppStore';
 import { useAnalytics } from '../../hooks/useIncidents';
 import { INCIDENT_CATEGORIES, SEVERITY_COLORS } from '../../utils/constants';
-import { getRiskScore } from '../../utils/helpers';
+import { useZoneRisk } from '../../hooks/useZoneRisk';
 
 const COLORS = ['#3B82F6', '#06B6D4', '#8B5CF6', '#10B981', '#F59E0B', '#EF4444', '#F97316', '#A78BFA', '#34D399', '#6B7280'];
 
@@ -39,9 +39,12 @@ function StatCard({ title, value, icon: Icon, color, trend }) {
 }
 
 export default function AnalyticsPanel() {
-  const { analyticsPanelOpen, setAnalyticsPanelOpen, liveIncidents } = useAppStore();
-  const { data: analytics, isLoading } = useAnalytics(7);
-  const riskScore = getRiskScore(liveIncidents);
+  const { analyticsPanelOpen, setAnalyticsPanelOpen, liveIncidents, viewport } = useAppStore();
+  const { data: analytics, isLoading: analyticsLoading } = useAnalytics(7);
+  
+  const { data: zoneRiskData, isLoading: riskLoading } = useZoneRisk(viewport?.lat, viewport?.lng);
+  const riskScore = zoneRiskData?.zone_risk || 0;
+  const factors = zoneRiskData?.factors || [];
 
   const categoryData = (analytics?.byCategory || []).map((item, i) => ({
     name: INCIDENT_CATEGORIES.find((c) => c.id === item.category)?.label || item.category,
@@ -98,7 +101,7 @@ export default function AnalyticsPanel() {
 
               {/* Content */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin">
-                {isLoading ? (
+                {analyticsLoading || riskLoading ? (
                   <div className="flex items-center justify-center py-20">
                     <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
                   </div>
@@ -107,10 +110,29 @@ export default function AnalyticsPanel() {
                     {/* Stats Row */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <StatCard title="Total Incidents" value={analytics?.total || liveIncidents.length} icon={Activity} color="#3B82F6" trend="+12% vs last week" />
-                      <StatCard title="Risk Score" value={riskScore} icon={TrendingUp} color={riskScore > 70 ? '#EF4444' : riskScore > 40 ? '#F59E0B' : '#10B981'} />
+                      <StatCard title="Zone Risk Score" value={riskScore} icon={TrendingUp} color={riskScore > 70 ? '#EF4444' : riskScore > 40 ? '#F59E0B' : '#10B981'} />
                       <StatCard title="Active Now" value={liveIncidents.filter((i) => i.severity >= 3).length} icon={BarChart2} color="#8B5CF6" />
                       <StatCard title="Categories" value={categoryData.length} icon={PieChart} color="#06B6D4" />
                     </div>
+
+                    {/* Zone Risk Factors */}
+                    {factors.length > 0 && (
+                      <div className="bg-white/4 border border-white/8 rounded-xl p-4 flex items-start gap-4">
+                        <div className="p-2 bg-primary/10 rounded-lg shrink-0">
+                          <AlertTriangle className="w-5 h-5 text-primary" />
+                        </div>
+                        <div>
+                          <h3 className="text-white font-medium text-sm mb-1">Local Risk Factors</h3>
+                          <div className="flex flex-wrap gap-2 text-xs text-white/70">
+                            {factors.map((factor, idx) => (
+                              <span key={idx} className="bg-white/5 px-2 py-1 rounded-md border border-white/5">
+                                {factor}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="grid md:grid-cols-2 gap-6">
                       {/* Category Chart */}
