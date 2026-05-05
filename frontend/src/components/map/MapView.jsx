@@ -54,7 +54,7 @@ export default function MapView({ onIncidentClick, mapRef: externalMapRef }) {
   const markersRef = useRef({});
   const [mapReady, setMapReady] = useState(false);
 
-  const { viewport, liveIncidents, userLocation, showHeatmap, showSatellite, showSafeZones, setViewport, selectedIncident, pickingLocation, reportLocation } = useAppStore();
+  const { viewport, liveIncidents, userLocation, showHeatmap, showSatellite, showSafeZones, setViewport, selectedIncident, pickingLocation, reportLocation, mapFocus, setMapFocus } = useAppStore();
 
   const getMapStyle = () => {
     const token = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -205,23 +205,17 @@ export default function MapView({ onIncidentClick, mapRef: externalMapRef }) {
     map.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 13, duration: 1500 });
   }, [userLocation, mapReady]);
 
-  // focus on specific location (from store subscription)
+  // focus on specific location
   useEffect(() => {
-    const unsub = useAppStore.subscribe(
-      (state) => state.mapFocus,
-      (mapFocus) => {
-        if (!map.current || !mapFocus) return;
-        map.current.flyTo({
-          center: [mapFocus.lng, mapFocus.lat],
-          zoom: mapFocus.zoom || 15,
-          essential: true,
-          duration: 1200,
-        });
-        useAppStore.getState().setMapFocus(null);
-      }
-    );
-    return unsub;
-  }, [mapReady]);
+    if (!map.current || !mapReady || !mapFocus) return;
+    map.current.flyTo({
+      center: [mapFocus.lng, mapFocus.lat],
+      zoom: mapFocus.zoom || 15,
+      essential: true,
+      duration: 1200,
+    });
+    setMapFocus(null);
+  }, [mapFocus, mapReady, setMapFocus]);
 
   // render incident markers
   useEffect(() => {

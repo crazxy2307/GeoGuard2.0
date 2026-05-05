@@ -6,8 +6,9 @@ export const useGeolocation = () => {
   const [loading, setLoading] = useState(false);
   const setUserLocation = useAppStore((s) => s.setUserLocation);
   const setViewport = useAppStore((s) => s.setViewport);
+  const setMapFocus = useAppStore((s) => s.setMapFocus);
 
-  const locate = useCallback(() => {
+  const locate = useCallback((focusMap = false) => {
     if (!navigator.geolocation) {
       setError('Geolocation not supported');
       return;
@@ -18,6 +19,9 @@ export const useGeolocation = () => {
         const location = { lng: coords.longitude, lat: coords.latitude };
         setUserLocation(location);
         setViewport({ ...location, zoom: 13 });
+        if (focusMap === true) {
+          setMapFocus({ ...location, zoom: 15 });
+        }
         setLoading(false);
         setError(null);
       },
@@ -27,10 +31,10 @@ export const useGeolocation = () => {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  }, [setUserLocation, setViewport]);
+  }, [setUserLocation, setViewport, setMapFocus]);
 
   useEffect(() => {
-    locate();
+    locate(false);
   }, [locate]);
 
   return { locate, error, loading };

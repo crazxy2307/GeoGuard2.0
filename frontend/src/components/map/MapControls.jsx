@@ -53,7 +53,7 @@ export default function MapControls() {
       <ControlButton
         icon={Crosshair}
         label="My Location"
-        onClick={locate}
+        onClick={() => locate(true)}
         className={loading ? 'animate-pulse' : ''}
         isSatellite={showSatellite}
       />
