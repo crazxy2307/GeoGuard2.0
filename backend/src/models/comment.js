@@ -11,6 +11,8 @@ const commentSchema = new mongoose.Schema(
     flagCount: { type: Number, default: 0, min: 0 },
     isHidden: { type: Boolean, default: false, index: true },
     hiddenReason: { type: String, default: null },
+    relevanceVerdict: { type: String, enum: ['relevant', 'borderline', 'off_topic', 'spam'], default: null, index: true },
+    relevanceScore: { type: Number, min: 0, max: 1, default: null },
     trustPenalized: { type: Boolean, default: false },
     deletedAt: { type: Date, default: null, index: true },
   },

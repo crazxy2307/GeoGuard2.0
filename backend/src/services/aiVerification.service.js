@@ -253,4 +253,106 @@ Respond strictly with JSON:
   return { is_spam: false, reason: 'Looks valid' };
 };
 
-module.exports = { verifyIncident, assessSafety, validateIncidentText };
+const normalizeTokens = (text = '') =>
+  text.toLowerCase()
+    .replace(/[^a-z0-9\s@.-]/g, ' ')
+    .split(/\s+/)
+    .map((token) => token.trim())
+    .filter(Boolean);
+
+const assessCommentRelevance = async ({ incident = {}, text = '', parentText = '' }) => {
+  const incidentContext = [
+    incident.title,
+    incident.description,
+    incident.category,
+    incident.city,
+    incident.country,
+    ...(incident.tags || []),
+    ...(incident.aiTags || []),
+  ].filter(Boolean).join(' | ');
+
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+      const model = genAI.getGenerativeModel({
+        model: 'gemini-2.5-flash',
+        generationConfig: { responseMimeType: 'application/json' },
+      });
+
+      const prompt = `
+You are a moderation system for an incident reporting app.
+Determine whether the following comment is relevant to the incident context.
+
+Incident context:
+${incidentContext}
+
+Parent comment context:
+${parentText || 'none'}
+
+Comment text:
+${text}
+
+Return strict JSON with:
+{
+  "verdict": "relevant" | "borderline" | "off_topic" | "spam",
+  "score": number between 0 and 1,
+  "reason": "brief explanation"
+}
+
+Rules:
+- Relevant means it adds useful context about the incident, location, severity, timing, confirmation, or a meaningful reply.
+- Borderline means somewhat related but weak or generic.
+- Off-topic means unrelated chat, promo, greetings, jokes, or random discussion.
+- Spam means gibberish, repeated chars, or promotional abuse.
+      `;
+
+      const result = await model.generateContent(prompt);
+      const textResult = result.response.text();
+      const parsed = JSON.parse(textResult);
+      if (parsed && parsed.verdict) return parsed;
+    } catch (err) {
+      console.error('Comment relevance AI error:', err);
+    }
+  }
+
+  const incidentTokens = normalizeTokens(incidentContext);
+  const commentTokens = normalizeTokens(text);
+  const parentTokens = normalizeTokens(parentText);
+  const overlap = commentTokens.filter((token) => incidentTokens.includes(token)).length;
+  const parentOverlap = parentTokens.length
+    ? commentTokens.filter((token) => parentTokens.includes(token)).length
+    : 0;
+
+  const contextWords = [
+    incident.category,
+    incident.city,
+    incident.country,
+    incident.title,
+    ...(incident.tags || []),
+    ...(incident.aiTags || []),
+  ]
+    .filter(Boolean)
+    .map((value) => String(value).toLowerCase());
+
+  const hasContext = contextWords.some((word) => text.toLowerCase().includes(word));
+  const spamLike = /(.)\1{5,}/.test(text) || /https?:\/\//i.test(text) || /buy now|promo|subscribe|follow me/i.test(text);
+  const greetingOnly = /^(hi|hello|ok|nice|lol|same here|thanks|good)/i.test(text.trim()) && textTokensCount(text) <= 4;
+
+  const scoreBase = Math.min(1, 0.15 + overlap * 0.18 + parentOverlap * 0.12 + (hasContext ? 0.2 : 0));
+  const score = Math.max(0, Math.min(1, scoreBase - (spamLike ? 0.35 : 0) - (greetingOnly ? 0.2 : 0)));
+
+  if (spamLike) {
+    return { verdict: 'spam', score: Math.round(score * 100) / 100, reason: 'Looks like spam or promotional content.' };
+  }
+  if (score >= 0.7) {
+    return { verdict: 'relevant', score: Math.round(score * 100) / 100, reason: 'Comment is relevant to the incident context.' };
+  }
+  if (score >= 0.4) {
+    return { verdict: 'borderline', score: Math.round(score * 100) / 100, reason: 'Comment is somewhat related but weakly contextual.' };
+  }
+  return { verdict: 'off_topic', score: Math.round(score * 100) / 100, reason: 'Comment does not appear related to the incident.' };
+};
+
+const textTokensCount = (text = '') => normalizeTokens(text).length;
+
+module.exports = { verifyIncident, assessSafety, validateIncidentText, assessCommentRelevance };

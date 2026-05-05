@@ -4,7 +4,7 @@ const Comment = require('../models/comment');
 const Incident = require('../models/incident');
 const User = require('../models/user');
 const { cacheGet, cacheSet, cacheDelPattern } = require('../config/redis');
-const { validateIncidentText } = require('../services/aiVerification.service');
+const { validateIncidentText, assessCommentRelevance } = require('../services/aiVerification.service');
 const { connectedUsers } = require('../sockets');
 
 const AUTO_HIDE_FLAG_THRESHOLD = 2;
@@ -43,6 +43,16 @@ const parseMentions = async (text) => {
   return users.map((u) => u._id);
 };
 
+const buildIncidentContext = (incident) => ({
+  title: incident?.title,
+  description: incident?.description,
+  category: incident?.category,
+  city: incident?.city,
+  country: incident?.country,
+  tags: incident?.tags || [],
+  aiTags: incident?.aiTags || [],
+});
+
 const buildCommentTree = (roots, allReplies, currentUserId) => {
   const repliesByParent = new Map();
   allReplies.forEach((reply) => {
@@ -67,19 +77,40 @@ const createComment = async (req, res) => {
     const { incidentId } = req.params;
     const { text, parentCommentId = null } = req.body;
 
-    const incident = await Incident.findById(incidentId).select('_id isActive');
+    const incident = await Incident.findById(incidentId).select('_id isActive title description category city country tags aiTags userId').lean();
     if (!incident || !incident.isActive) {
       return res.status(404).json({ error: 'Incident not found' });
     }
 
     if (parentCommentId) {
-      const parent = await Comment.findOne({ _id: parentCommentId, incidentId, deletedAt: null }).select('_id');
+      const parent = await Comment.findOne({ _id: parentCommentId, incidentId, deletedAt: null }).select('_id text').lean();
       if (!parent) return res.status(404).json({ error: 'Parent comment not found' });
     }
 
     const textValidation = await validateIncidentText('other', 'comment', text || '');
     if (textValidation && textValidation.is_spam) {
       return res.status(400).json({ error: textValidation.reason || 'Your comment appears to be spam.' });
+    }
+
+    const relevance = await assessCommentRelevance({
+      incident: buildIncidentContext(incident),
+      text,
+      parentText: parentCommentId
+        ? (await Comment.findById(parentCommentId).select('text').lean())?.text || ''
+        : '',
+    });
+
+    if (relevance?.verdict === 'spam') {
+      return res.status(400).json({ error: relevance.reason || 'Comment looks like spam.', decision: relevance.verdict, score: relevance.score });
+    }
+
+    if (relevance?.verdict === 'off_topic') {
+      return res.status(400).json({
+        error: 'Comment is off-topic for this incident and was removed.',
+        decision: relevance.verdict,
+        score: relevance.score,
+        reason: relevance.reason,
+      });
     }
 
     const mentions = await parseMentions(text);
@@ -90,6 +121,8 @@ const createComment = async (req, res) => {
       parentCommentId: parentCommentId || null,
       text,
       mentions,
+      relevanceVerdict: relevance?.verdict || 'relevant',
+      relevanceScore: relevance?.score ?? null,
     });
 
     await Incident.findByIdAndUpdate(incidentId, {
@@ -201,6 +234,11 @@ const updateComment = async (req, res) => {
     const comment = await Comment.findById(commentId);
     if (!comment || comment.deletedAt) return res.status(404).json({ error: 'Comment not found' });
 
+    const incident = await Incident.findById(comment.incidentId).select('title description category city country tags aiTags').lean();
+    const parentComment = comment.parentCommentId
+      ? await Comment.findById(comment.parentCommentId).select('text').lean()
+      : null;
+
     const isOwner = comment.userId.toString() === req.user._id.toString();
     const isModerator = ['moderator', 'admin'].includes(req.user.role);
     if (!isOwner && !isModerator) return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
@@ -210,8 +248,29 @@ const updateComment = async (req, res) => {
       return res.status(400).json({ error: textValidation.reason || 'Your comment appears to be spam.' });
     }
 
+    const relevance = await assessCommentRelevance({
+      incident: buildIncidentContext(incident),
+      text,
+      parentText: parentComment?.text || '',
+    });
+
+    if (relevance?.verdict === 'spam') {
+      return res.status(400).json({ error: relevance.reason || 'Comment looks like spam.', decision: relevance.verdict, score: relevance.score });
+    }
+
+    if (relevance?.verdict === 'off_topic') {
+      return res.status(400).json({
+        error: 'Comment is off-topic for this incident and was removed.',
+        decision: relevance.verdict,
+        score: relevance.score,
+        reason: relevance.reason,
+      });
+    }
+
     comment.text = text;
     comment.mentions = await parseMentions(text);
+    comment.relevanceVerdict = relevance?.verdict || 'relevant';
+    comment.relevanceScore = relevance?.score ?? null;
     await comment.save();
 
     await cacheDelPattern(`comments:list:${comment.incidentId}:*`);

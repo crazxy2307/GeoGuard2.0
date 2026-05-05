@@ -177,6 +177,31 @@ const useAppStore = create(
             [incidentId]: comments,
           },
         })),
+      mergeIncidentComments: (incidentId, comments) =>
+        set((s) => {
+          const current = s.incidentComments[incidentId] || [];
+          const byId = new Map();
+
+          const upsert = (comment) => {
+            const id = getId(comment._id || comment.id);
+            if (!id) return;
+            const existing = byId.get(id);
+            const merged = existing
+              ? { ...existing, ...comment, replies: existing.replies || comment.replies || [] }
+              : { ...comment, replies: comment.replies || [] };
+            byId.set(id, merged);
+          };
+
+          current.forEach(upsert);
+          comments.forEach(upsert);
+
+          return {
+            incidentComments: {
+              ...s.incidentComments,
+              [incidentId]: Array.from(byId.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+            },
+          };
+        }),
       addIncidentComment: (incidentId, comment) =>
         set((s) => {
           const current = s.incidentComments[incidentId] || [];

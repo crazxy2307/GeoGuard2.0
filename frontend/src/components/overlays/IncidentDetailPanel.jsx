@@ -4,7 +4,7 @@ import { X, ThumbsUp, ThumbsDown, MapPin, Clock, User, Shield, Eye, EyeOff, Play
 import { SeverityBadge, CategoryBadge } from '../ui/Badge';
 import { getCategory, timeAgo } from '../../utils/helpers';
 import { useVoteIncident, useConfirmIncident, useDeleteIncident } from '../../hooks/useIncidents';
-import { useCreateComment, useDeleteComment, useFlagComment, useIncidentComments, useModerateComment } from '../../hooks/useIncidentComments';
+import { useCreateComment, useDeleteComment, useEditComment, useFlagComment, useIncidentComments, useModerateComment } from '../../hooks/useIncidentComments';
 import useAppStore from '../../store/useAppStore';
 import { getOptimizedUrl } from '../../utils/helpers';
 
@@ -161,6 +161,7 @@ function CommentItem({
   onDelete,
   onFlag,
   onModerate,
+  onEdit,
   pending,
 }) {
   const commentUserId = (comment.userId?._id || comment.userId)?.toString?.() || null;
@@ -180,7 +181,9 @@ function CommentItem({
 
       <div className="text-xs text-white/75 mt-1.5 leading-relaxed">
         {comment.isHidden ? (
-          <span className="italic text-white/40">Comment hidden by moderation.</span>
+          <span className="italic text-white/40">
+            {comment.hiddenReason ? `Comment hidden: ${comment.hiddenReason}` : 'Comment hidden by moderation.'}
+          </span>
         ) : (
           comment.text
         )}
@@ -216,6 +219,15 @@ function CommentItem({
             </button>
           )}
 
+          {canDelete && !isReply && (
+            <button
+              onClick={() => onEdit(comment)}
+              className="inline-flex items-center gap-1 hover:text-blue-300 transition-colors"
+            >
+              Edit
+            </button>
+          )}
+
           {canModerate && (
             <button
               onClick={() => onModerate(comment, comment.isHidden ? 'restore' : 'hide')}
@@ -240,11 +252,14 @@ export default function IncidentDetailPanel({ onClose }) {
   const deleteMutation = useDeleteIncident();
   const createCommentMutation = useCreateComment();
   const deleteCommentMutation = useDeleteComment();
+  const editCommentMutation = useEditComment();
   const flagCommentMutation = useFlagComment();
   const moderateCommentMutation = useModerateComment();
   const cat = getCategory(incident?.category);
   const incidentId = incident?.id || incident?._id;
-  const { data: commentsData } = useIncidentComments(incidentId, 1, 20);
+  const [commentPage, setCommentPage] = useState(1);
+  const [editingComment, setEditingComment] = useState(null);
+  const { data: commentsData } = useIncidentComments(incidentId, commentPage, 20);
   const comments = useAppStore((s) => s.incidentComments[incidentId] || commentsData?.comments || []);
   const [commentText, setCommentText] = useState('');
   const [replyTo, setReplyTo] = useState(null);
@@ -252,6 +267,8 @@ export default function IncidentDetailPanel({ onClose }) {
   useEffect(() => {
     setCommentText('');
     setReplyTo(null);
+    setEditingComment(null);
+    setCommentPage(1);
   }, [incidentId]);
 
   const commentCount = useMemo(() => {
@@ -280,6 +297,27 @@ export default function IncidentDetailPanel({ onClose }) {
 
     setCommentText('');
     setReplyTo(null);
+  };
+
+  const handleEditComment = (comment) => {
+    setEditingComment(comment);
+    setReplyTo(null);
+    setCommentText(comment.text || '');
+  };
+
+  const handleSubmitEdit = () => {
+    if (!editingComment || !incidentId) return;
+    const text = commentText.trim();
+    if (text.length < 3) return;
+
+    editCommentMutation.mutate({
+      incidentId,
+      commentId: editingComment._id || editingComment.id,
+      text,
+    });
+
+    setEditingComment(null);
+    setCommentText('');
   };
 
   return (
@@ -401,6 +439,7 @@ export default function IncidentDetailPanel({ onClose }) {
                         onDelete={(c) => deleteCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
                         onFlag={(c) => flagCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
                         onModerate={(c, action) => moderateCommentMutation.mutate({ incidentId, commentId: c._id || c.id, action })}
+                        onEdit={handleEditComment}
                         pending={flagCommentMutation.isPending || deleteCommentMutation.isPending || moderateCommentMutation.isPending}
                       />
 
@@ -415,12 +454,22 @@ export default function IncidentDetailPanel({ onClose }) {
                           onDelete={(c) => deleteCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
                           onFlag={(c) => flagCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
                           onModerate={(c, action) => moderateCommentMutation.mutate({ incidentId, commentId: c._id || c.id, action })}
+                          onEdit={() => {}}
                           pending={flagCommentMutation.isPending || deleteCommentMutation.isPending || moderateCommentMutation.isPending}
                         />
                       ))}
                     </div>
                   ))}
                 </div>
+
+                {commentsData?.hasMore && (
+                  <button
+                    onClick={() => setCommentPage((p) => p + 1)}
+                    className="w-full text-[10px] text-primary/90 hover:text-primary border border-primary/15 rounded-xl py-2 bg-primary/5"
+                  >
+                    Load more comments
+                  </button>
+                )}
 
                 {isAuthenticated ? (
                   <div className="space-y-1.5">
@@ -445,13 +494,19 @@ export default function IncidentDetailPanel({ onClose }) {
                         maxLength={500}
                       />
                       <button
-                        onClick={handleSendComment}
-                        disabled={createCommentMutation.isPending || commentText.trim().length < 3}
+                        onClick={editingComment ? handleSubmitEdit : handleSendComment}
+                        disabled={createCommentMutation.isPending || editCommentMutation.isPending || commentText.trim().length < 3}
                         className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary/20 text-primary border border-primary/30 disabled:opacity-50"
                       >
                         <Send className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    {editingComment && (
+                      <div className="flex items-center justify-between text-[10px] text-white/40">
+                        <span>Editing comment</span>
+                        <button onClick={() => { setEditingComment(null); setCommentText(''); }} className="hover:text-white/70">Cancel edit</button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <p className="text-[10px] text-white/35">Sign in to join incident discussion.</p>
