@@ -103,6 +103,16 @@ const setupSockets = (io) => {
       socket.leave('live_mode');
     });
 
+    socket.on('join_incident', ({ incidentId }) => {
+      if (!incidentId) return;
+      socket.join(`incident:${incidentId}`);
+    });
+
+    socket.on('leave_incident', ({ incidentId }) => {
+      if (!incidentId) return;
+      socket.leave(`incident:${incidentId}`);
+    });
+
     socket.on('disconnect', () => {
       if (socket.userId) {
         connectedUsers.delete(socket.userId);

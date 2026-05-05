@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+const getId = (value) => (value ? String(value) : null);
+
 const useAppStore = create(
   persist(
     (set) => ({
@@ -163,6 +165,77 @@ const useAppStore = create(
           return {
             liveIncidents: [...incidents, ...extras].slice(0, 200),
             recentlyCreated: alive,
+          };
+        }),
+
+      // Incident comments (threaded)
+      incidentComments: {},
+      setIncidentComments: (incidentId, comments) =>
+        set((s) => ({
+          incidentComments: {
+            ...s.incidentComments,
+            [incidentId]: comments,
+          },
+        })),
+      addIncidentComment: (incidentId, comment) =>
+        set((s) => {
+          const current = s.incidentComments[incidentId] || [];
+          if (comment.parentCommentId) {
+            const parentId = getId(comment.parentCommentId);
+            return {
+              incidentComments: {
+                ...s.incidentComments,
+                [incidentId]: current.map((root) =>
+                  getId(root._id || root.id) === parentId
+                    ? { ...root, replies: [...(root.replies || []), comment] }
+                    : root
+                ),
+              },
+            };
+          }
+
+          const commentId = getId(comment._id || comment.id);
+          const exists = current.some((c) => getId(c._id || c.id) === commentId);
+          return {
+            incidentComments: {
+              ...s.incidentComments,
+              [incidentId]: exists ? current : [comment, ...current],
+            },
+          };
+        }),
+      updateIncidentComment: (incidentId, comment) =>
+        set((s) => {
+          const current = s.incidentComments[incidentId] || [];
+          const commentId = getId(comment._id || comment.id);
+          return {
+            incidentComments: {
+              ...s.incidentComments,
+              [incidentId]: current.map((root) => {
+                if (getId(root._id || root.id) === commentId) return { ...root, ...comment };
+                return {
+                  ...root,
+                  replies: (root.replies || []).map((reply) =>
+                    getId(reply._id || reply.id) === commentId ? { ...reply, ...comment } : reply
+                  ),
+                };
+              }),
+            },
+          };
+        }),
+      removeIncidentComment: (incidentId, commentId) =>
+        set((s) => {
+          const current = s.incidentComments[incidentId] || [];
+          const normalized = getId(commentId);
+          return {
+            incidentComments: {
+              ...s.incidentComments,
+              [incidentId]: current
+                .filter((root) => getId(root._id || root.id) !== normalized)
+                .map((root) => ({
+                  ...root,
+                  replies: (root.replies || []).filter((reply) => getId(reply._id || reply.id) !== normalized),
+                })),
+            },
           };
         }),
 

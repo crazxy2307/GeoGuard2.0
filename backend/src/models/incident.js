@@ -37,6 +37,8 @@ const incidentSchema = new mongoose.Schema(
     voters: [{ userId: mongoose.Schema.Types.ObjectId, voteType: { type: String, enum: ['up', 'down'] } }],
     confirmCount: { type: Number, default: 0 },
     confirmedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    commentCount: { type: Number, default: 0, min: 0 },
+    lastCommentAt: { type: Date, default: null },
     isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true, index: true },
     isFake: { type: Boolean, default: false },

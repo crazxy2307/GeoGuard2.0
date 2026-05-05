@@ -24,4 +24,12 @@ const incidentLimiter = rateLimit({
   message: { error: 'Too many incident reports. Slow down.' },
 });
 
-module.exports = { generalLimiter, authLimiter, incidentLimiter };
+const commentLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many comments. Slow down.' },
+});
+
+module.exports = { generalLimiter, authLimiter, incidentLimiter, commentLimiter };

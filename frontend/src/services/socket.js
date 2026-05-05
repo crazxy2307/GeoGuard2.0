@@ -78,6 +78,16 @@ export const updateLocation = (lng, lat) => {
   socket?.emit("update_location", { lng, lat });
 };
 
+export const joinIncident = (incidentId) => {
+  if (!incidentId) return;
+  socket?.emit("join_incident", { incidentId });
+};
+
+export const leaveIncident = (incidentId) => {
+  if (!incidentId) return;
+  socket?.emit("leave_incident", { incidentId });
+};
+
 export const disconnectSocket = () => {
   socket?.disconnect();
   socket = null;
@@ -88,5 +98,7 @@ export default {
   getSocket,
   joinArea,
   updateLocation,
+  joinIncident,
+  leaveIncident,
   disconnectSocket,
 };

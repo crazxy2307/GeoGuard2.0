@@ -45,6 +45,12 @@ export const incidentsApi = {
   confirm: (id) => api.post(`/incidents/${id}/confirm`),
   delete: (id) => api.delete(`/incidents/${id}`),
   getAnalytics: (params) => api.get('/incidents/analytics', { params }),
+  getComments: (incidentId, params) => api.get(`/incidents/${incidentId}/comments`, { params }),
+  createComment: (incidentId, data) => api.post(`/incidents/${incidentId}/comments`, data),
+  updateComment: (commentId, data) => api.patch(`/incidents/comments/${commentId}`, data),
+  deleteComment: (commentId) => api.delete(`/incidents/comments/${commentId}`),
+  flagComment: (commentId) => api.post(`/incidents/comments/${commentId}/flag`),
+  moderateComment: (commentId, action) => api.patch(`/incidents/comments/${commentId}/moderate`, { action }),
 };
 
 // Users

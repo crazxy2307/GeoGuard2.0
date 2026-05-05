@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { initSocket, getSocket, joinArea } from '../services/socket';
+import { initSocket, getSocket, joinArea, joinIncident, leaveIncident } from '../services/socket';
 import useAppStore from '../store/useAppStore';
 import useSoundAlerts from './useSoundAlerts';
 
 export const useSocket = () => {
   const { userLocation, isAuthenticated, addNotification, addLiveIncident, updateLiveIncident,
-          setSocketConnected, setConnectedUsers, liveMode } = useAppStore();
+    setSocketConnected, setConnectedUsers, liveMode, selectedIncident, user,
+    addIncidentComment, updateIncidentComment, removeIncidentComment } = useAppStore();
   const { playNewIncident, playHighRisk, playSosAlert, playDangerZone } = useSoundAlerts();
 
   // Initial socket setup + event wiring
@@ -70,6 +71,35 @@ export const useSocket = () => {
       });
     });
 
+    socket.on('comment:created', ({ incidentId, comment, notifyUserIds }) => {
+      addIncidentComment(incidentId, comment);
+
+      const myId = user?._id || user?.id;
+      if (myId && Array.isArray(notifyUserIds) && notifyUserIds.includes(myId)) {
+        addNotification({
+          type: 'info',
+          title: 'Comment Mention/Reply',
+          message: 'Someone mentioned or replied to you on an incident.',
+        });
+      }
+    });
+
+    socket.on('comment:updated', ({ incidentId, comment }) => {
+      updateIncidentComment(incidentId, comment);
+    });
+
+    socket.on('comment:deleted', ({ incidentId, commentId }) => {
+      removeIncidentComment(incidentId, commentId);
+    });
+
+    socket.on('comment:flagged', ({ incidentId, comment }) => {
+      updateIncidentComment(incidentId, comment);
+    });
+
+    socket.on('comment:notification', ({ title, message }) => {
+      addNotification({ type: 'info', title, message });
+    });
+
     return () => {
       socket.off('connect');
       socket.off('disconnect');
@@ -78,8 +108,13 @@ export const useSocket = () => {
       socket.off('update_incident');
       socket.off('sos_alert');
       socket.off('danger_zone_alert');
+      socket.off('comment:created');
+      socket.off('comment:updated');
+      socket.off('comment:deleted');
+      socket.off('comment:flagged');
+      socket.off('comment:notification');
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user]);
 
   // Join area room when location changes + send location for danger alerts
   useEffect(() => {
@@ -100,6 +135,14 @@ export const useSocket = () => {
     if (liveMode) socket.emit('enable_live_mode');
     else          socket.emit('disable_live_mode');
   }, [liveMode]);
+
+  useEffect(() => {
+    const incidentId = selectedIncident?.id || selectedIncident?._id;
+    if (!incidentId) return;
+
+    joinIncident(incidentId);
+    return () => leaveIncident(incidentId);
+  }, [selectedIncident?.id, selectedIncident?._id]);
 
   return getSocket();
 };

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ThumbsUp, ThumbsDown, MapPin, Clock, User, Shield, Eye, EyeOff, Play, ChevronLeft, ChevronRight, Brain, RefreshCw, Trash2 } from 'lucide-react';
+import { X, ThumbsUp, ThumbsDown, MapPin, Clock, User, Shield, Eye, EyeOff, Play, ChevronLeft, ChevronRight, Brain, RefreshCw, Trash2, MessageSquare, Send, CornerDownRight, Flag } from 'lucide-react';
 import { SeverityBadge, CategoryBadge } from '../ui/Badge';
 import { getCategory, timeAgo } from '../../utils/helpers';
 import { useVoteIncident, useConfirmIncident, useDeleteIncident } from '../../hooks/useIncidents';
+import { useCreateComment, useDeleteComment, useFlagComment, useIncidentComments, useModerateComment } from '../../hooks/useIncidentComments';
 import useAppStore from '../../store/useAppStore';
 import { getOptimizedUrl } from '../../utils/helpers';
 
@@ -151,6 +152,84 @@ function AnimatedCount({ value }) {
   );
 }
 
+function CommentItem({
+  comment,
+  isReply = false,
+  currentUser,
+  isAuthenticated,
+  onReply,
+  onDelete,
+  onFlag,
+  onModerate,
+  pending,
+}) {
+  const commentUserId = (comment.userId?._id || comment.userId)?.toString?.() || null;
+  const currentUserId = (currentUser?._id || currentUser?.id)?.toString?.() || null;
+  const canDelete = !!currentUser && (commentUserId === currentUserId || ['moderator', 'admin'].includes(currentUser.role));
+  const canModerate = ['moderator', 'admin'].includes(currentUser?.role);
+
+  return (
+    <div className={`rounded-xl border border-white/10 bg-white/5 p-2.5 ${isReply ? 'ml-5 mt-2' : ''}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-[11px] text-white/80 font-semibold truncate">{comment.userId?.name || 'Anonymous'}</div>
+          <div className="text-[10px] text-white/35">{timeAgo(comment.createdAt)}</div>
+        </div>
+        {comment._pending && <span className="text-[9px] text-amber-300">Sending...</span>}
+      </div>
+
+      <div className="text-xs text-white/75 mt-1.5 leading-relaxed">
+        {comment.isHidden ? (
+          <span className="italic text-white/40">Comment hidden by moderation.</span>
+        ) : (
+          comment.text
+        )}
+      </div>
+
+      {!comment.isHidden && (
+        <div className="mt-2 flex items-center gap-3 text-[10px] text-white/45">
+          {isAuthenticated && !isReply && (
+            <button
+              onClick={() => onReply(comment)}
+              className="inline-flex items-center gap-1 hover:text-primary transition-colors"
+            >
+              <CornerDownRight className="w-3 h-3" /> Reply
+            </button>
+          )}
+
+          {isAuthenticated && (
+            <button
+              onClick={() => onFlag(comment)}
+              disabled={pending}
+              className="inline-flex items-center gap-1 hover:text-amber-300 transition-colors disabled:opacity-50"
+            >
+              <Flag className="w-3 h-3" /> {comment.isFlaggedByMe ? 'Unflag' : 'Flag'}
+            </button>
+          )}
+
+          {canDelete && (
+            <button
+              onClick={() => onDelete(comment)}
+              className="inline-flex items-center gap-1 hover:text-red-300 transition-colors"
+            >
+              <Trash2 className="w-3 h-3" /> Delete
+            </button>
+          )}
+
+          {canModerate && (
+            <button
+              onClick={() => onModerate(comment, comment.isHidden ? 'restore' : 'hide')}
+              className="inline-flex items-center gap-1 hover:text-emerald-300 transition-colors"
+            >
+              {comment.isHidden ? 'Restore' : 'Hide'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Main component ──────────────────────────────────────── */
 export default function IncidentDetailPanel({ onClose }) {
   // Read directly from store so optimistic updates are reflected instantly
@@ -159,7 +238,26 @@ export default function IncidentDetailPanel({ onClose }) {
   const voteMutation = useVoteIncident();
   const confirmMutation = useConfirmIncident();
   const deleteMutation = useDeleteIncident();
+  const createCommentMutation = useCreateComment();
+  const deleteCommentMutation = useDeleteComment();
+  const flagCommentMutation = useFlagComment();
+  const moderateCommentMutation = useModerateComment();
   const cat = getCategory(incident?.category);
+  const incidentId = incident?.id || incident?._id;
+  const { data: commentsData } = useIncidentComments(incidentId, 1, 20);
+  const comments = useAppStore((s) => s.incidentComments[incidentId] || commentsData?.comments || []);
+  const [commentText, setCommentText] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
+
+  useEffect(() => {
+    setCommentText('');
+    setReplyTo(null);
+  }, [incidentId]);
+
+  const commentCount = useMemo(() => {
+    if (typeof incident?.commentCount === 'number') return incident.commentCount;
+    return comments.reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
+  }, [incident?.commentCount, comments]);
 
   const isOwner = user && incident && 
     (incident.userId?._id === user._id || incident.userId === user._id || incident.userId === user.id);
@@ -167,6 +265,21 @@ export default function IncidentDetailPanel({ onClose }) {
   const handleVote = (voteType) => {
     if (!isAuthenticated || !incident) return;
     voteMutation.mutate({ id: incident.id || incident._id, voteType });
+  };
+
+  const handleSendComment = () => {
+    if (!isAuthenticated || !incidentId) return;
+    const text = commentText.trim();
+    if (text.length < 3) return;
+
+    createCommentMutation.mutate({
+      incidentId,
+      text,
+      parentCommentId: replyTo?._id || null,
+    });
+
+    setCommentText('');
+    setReplyTo(null);
   };
 
   return (
@@ -263,6 +376,87 @@ export default function IncidentDetailPanel({ onClose }) {
                   ))}
                 </div>
               )}
+
+              {/* Comments */}
+              <div className="space-y-2 pt-2 border-t border-white/8">
+                <div className="flex items-center justify-between">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] text-white/70 font-semibold">
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    Comments ({commentCount})
+                  </div>
+                </div>
+
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {comments.length === 0 && (
+                    <div className="text-[11px] text-white/35">No comments yet. Share an update to help others.</div>
+                  )}
+
+                  {comments.map((comment) => (
+                    <div key={comment._id || comment.id}>
+                      <CommentItem
+                        comment={comment}
+                        currentUser={user}
+                        isAuthenticated={isAuthenticated}
+                        onReply={(c) => setReplyTo(c)}
+                        onDelete={(c) => deleteCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
+                        onFlag={(c) => flagCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
+                        onModerate={(c, action) => moderateCommentMutation.mutate({ incidentId, commentId: c._id || c.id, action })}
+                        pending={flagCommentMutation.isPending || deleteCommentMutation.isPending || moderateCommentMutation.isPending}
+                      />
+
+                      {(comment.replies || []).map((reply) => (
+                        <CommentItem
+                          key={reply._id || reply.id}
+                          comment={reply}
+                          isReply
+                          currentUser={user}
+                          isAuthenticated={isAuthenticated}
+                          onReply={() => {}}
+                          onDelete={(c) => deleteCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
+                          onFlag={(c) => flagCommentMutation.mutate({ incidentId, commentId: c._id || c.id })}
+                          onModerate={(c, action) => moderateCommentMutation.mutate({ incidentId, commentId: c._id || c.id, action })}
+                          pending={flagCommentMutation.isPending || deleteCommentMutation.isPending || moderateCommentMutation.isPending}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+
+                {isAuthenticated ? (
+                  <div className="space-y-1.5">
+                    {replyTo && (
+                      <div className="text-[10px] text-primary flex items-center justify-between">
+                        <span>Replying to {replyTo.userId?.name || 'user'}</span>
+                        <button onClick={() => setReplyTo(null)} className="text-white/45 hover:text-white/75">Cancel</button>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendComment();
+                          }
+                        }}
+                        placeholder={replyTo ? 'Write a reply...' : 'Add a comment...'}
+                        className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/35 outline-none focus:border-primary/40"
+                        maxLength={500}
+                      />
+                      <button
+                        onClick={handleSendComment}
+                        disabled={createCommentMutation.isPending || commentText.trim().length < 3}
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary/20 text-primary border border-primary/30 disabled:opacity-50"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-white/35">Sign in to join incident discussion.</p>
+                )}
+              </div>
 
               {/* ── Votes ─────────────────────────────────── */}
               <div className="flex items-center gap-2 pt-2 border-t border-white/8">
