@@ -16,6 +16,7 @@ const mediaRoutes = require('./routes/media');
 const predictionRoutes = require('./routes/prediction');
 const newsRoutes = require('./routes/news');
 const chatRoutes = require('./routes/chat');
+const routeRoutes = require('./routes/routes');
 
 const createApp = () => {
   const app = express();
@@ -54,6 +55,7 @@ const createApp = () => {
   app.use('/api/prediction', predictionRoutes);
   app.use('/api/news', newsRoutes);
   app.use('/api/chat', chatRoutes);
+  app.use('/api/routes', routeRoutes);
 
   app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);

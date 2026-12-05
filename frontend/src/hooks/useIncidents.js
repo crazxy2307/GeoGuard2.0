@@ -4,25 +4,35 @@ import useAppStore from '../store/useAppStore';
 import { DEMO_INCIDENTS } from '../utils/constants';
 
 export const useNearbyIncidents = () => {
-  const { userLocation, filters } = useAppStore();
+  const { userLocation, viewport, filters } = useAppStore();
   const setLiveIncidents = useAppStore((s) => s.setLiveIncidents);
+  const targetLocation = userLocation || {
+    lng: viewport?.lng ?? -74.006,
+    lat: viewport?.lat ?? 40.7128,
+  };
 
   return useQuery({
-    queryKey: ['incidents', 'nearby', userLocation, filters],
+    queryKey: [
+      'incidents',
+      'nearby',
+      Number(targetLocation.lng.toFixed(2)),
+      Number(targetLocation.lat.toFixed(2)),
+      filters,
+    ],
     queryFn: async () => {
-      if (!userLocation) return DEMO_INCIDENTS;
       try {
         const result = await incidentsApi.getNearby({
-          lng: userLocation.lng,
-          lat: userLocation.lat,
+          lng: targetLocation.lng,
+          lat: targetLocation.lat,
           radius: filters.radius,
           ...(filters.category && { category: filters.category }),
           ...(filters.severity && { severity: filters.severity }),
           ...(filters.since && { since: filters.since === 'all' ? 'all' : new Date(Date.now() - filters.since).toISOString() }),
         });
         const incidents = result.incidents || [];
-        setLiveIncidents(incidents);
-        return incidents;
+        const finalIncidents = incidents.length > 0 || userLocation ? incidents : DEMO_INCIDENTS;
+        setLiveIncidents(finalIncidents);
+        return finalIncidents;
       } catch {
         setLiveIncidents(DEMO_INCIDENTS);
         return DEMO_INCIDENTS;

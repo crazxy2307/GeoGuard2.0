@@ -30,9 +30,16 @@ const sendVerification = async (req, res) => {
     await cacheSet(`otp:${email}`, otp, 600); // 10 minutes
 
     const { sendVerificationEmail } = require('../services/email.service');
-    await sendVerificationEmail(email, otp);
-
-    res.json({ message: 'Verification email sent' });
+    try {
+      await sendVerificationEmail(email, otp);
+      res.json({ message: 'Verification email sent' });
+    } catch (mailErr) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`⚠️  SMTP unavailable (${mailErr.message}). Dev OTP for ${email}: ${otp}`);
+        return res.json({ message: 'SMTP unavailable in dev; check server log for OTP', devOtp: otp });
+      }
+      throw mailErr;
+    }
   } catch (err) {
     console.error('Send verification error:', err);
     res.status(500).json({ error: 'Failed to send verification email' });

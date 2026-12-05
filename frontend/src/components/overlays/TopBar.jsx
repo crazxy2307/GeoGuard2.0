@@ -19,34 +19,75 @@ export default function TopBar({ onMenuOpen }) {
     if (!searchQuery.trim()) { setSuggestions([]); return; }
     const timer = setTimeout(async () => {
       const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+      const { userLocation, viewport, liveIncidents } = useAppStore.getState();
+      const prox = userLocation || viewport;
       let mapboxResults = [];
       if (MAPBOX_TOKEN && MAPBOX_TOKEN !== 'pk.demo') {
         try {
-          const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${MAPBOX_TOKEN}&types=place,address,poi&limit=3`);
+          const proximityParam = prox ? `&proximity=${prox.lng},${prox.lat}` : '';
+          const res = await fetch(
+            `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${MAPBOX_TOKEN}&types=place,locality,neighborhood,address,poi,region,district&limit=5${proximityParam}`
+          );
           const data = await res.json();
           mapboxResults = data.features?.map(f => ({ type: 'location', id: f.id, text: f.place_name, center: f.center })) || [];
         } catch(e) {}
       }
-      
-      const { liveIncidents } = useAppStore.getState();
+
+      const q = searchQuery.toLowerCase();
       const incidentResults = liveIncidents
-        .filter(i => i.title.toLowerCase().includes(searchQuery.toLowerCase()) || i.address?.toLowerCase().includes(searchQuery.toLowerCase()))
-        .map(i => ({ type: 'incident', id: i.id, text: i.title, data: i }))
+        .filter(i => (i.title || '').toLowerCase().includes(q) || (i.address || '').toLowerCase().includes(q) || (i.city || '').toLowerCase().includes(q))
+        .map(i => ({
+          type: 'incident',
+          id: i.id || i._id,
+          text: i.title,
+          data: {
+            ...i,
+            lng: i.lng ?? i.location?.coordinates?.[0],
+            lat: i.lat ?? i.location?.coordinates?.[1],
+          },
+        }))
+        .filter(s => s.data.lng != null && s.data.lat != null)
         .slice(0, 3);
-        
+
       setSuggestions([...incidentResults, ...mapboxResults]);
-    }, 300);
+    }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
   const handleSelect = (s) => {
     setShowDropdown(false);
     setSearchQuery('');
-    if (s.type === 'location') {
-      useAppStore.getState().setMapFocus({ lng: s.center[0], lat: s.center[1], zoom: 14 });
-    } else if (s.type === 'incident') {
-      useAppStore.getState().setMapFocus({ lng: s.data.lng, lat: s.data.lat, zoom: 15 });
+    if (s.type === 'location' && s.center) {
+      useAppStore.getState().setViewport({ lng: s.center[0], lat: s.center[1], zoom: 14 });
+      useAppStore.getState().setMapFocus({ lng: s.center[0], lat: s.center[1], zoom: 14, _ts: Date.now() });
+    } else if (s.type === 'incident' && s.data) {
+      useAppStore.getState().setViewport({ lng: s.data.lng, lat: s.data.lat, zoom: 15 });
+      useAppStore.getState().setMapFocus({ lng: s.data.lng, lat: s.data.lat, zoom: 15, _ts: Date.now() });
       useAppStore.getState().setSelectedIncident(s.data);
+    }
+  };
+
+  const handleKeyDown = async (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (suggestions.length > 0) {
+      handleSelect(suggestions[0]);
+      return;
+    }
+    const q = searchQuery.trim();
+    if (!q) return;
+    const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+    if (MAPBOX_TOKEN && MAPBOX_TOKEN !== 'pk.demo') {
+      try {
+        const res = await fetch(
+          `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${MAPBOX_TOKEN}&limit=1`
+        );
+        const data = await res.json();
+        const first = data.features?.[0];
+        if (first?.center) {
+          handleSelect({ type: 'location', id: first.id, text: first.place_name, center: first.center });
+        }
+      } catch {}
     }
   };
 
@@ -112,6 +153,7 @@ export default function TopBar({ onMenuOpen }) {
                 placeholder="Search locations, incidents..."
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
+                onKeyDown={handleKeyDown}
                 onFocus={() => setShowDropdown(true)}
                 onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
                 className="flex-1 bg-transparent text-sm placeholder-white/30 outline-none"
@@ -133,7 +175,7 @@ export default function TopBar({ onMenuOpen }) {
                 {suggestions.map((s, i) => (
                   <button
                     key={`${s.id}-${i}`}
-                    onClick={() => handleSelect(s)}
+                    onMouseDown={(e) => { e.preventDefault(); handleSelect(s); }}
                     className="w-full text-left px-4 py-2.5 flex items-start gap-3 hover:bg-white/5 transition-colors"
                   >
                     <div className="mt-0.5">

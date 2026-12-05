@@ -78,10 +78,13 @@ const createIncident = async (req, res) => {
       return res.status(400).json({ error: 'Invalid category' });
     }
 
-    // Synchronous text validation to block gibberish and spam immediately
-    const textValidation = await validateIncidentText(category, title, description);
+    // Synchronous text verification (Semantic Comparison + Spam Classifier combined score & single threshold)
+    const textValidation = await validateIncidentText({ category, title, description });
     if (textValidation && textValidation.is_spam) {
-      return res.status(400).json({ error: textValidation.reason || 'Your report contains gibberish or spam.' });
+      return res.status(400).json({
+        error: textValidation.reason || 'Your report did not pass text verification.',
+        verification: textValidation,
+      });
     }
 
     // Thumbnail from first media item
@@ -101,6 +104,9 @@ const createIncident = async (req, res) => {
       thumbnail,
       isFake: false,
       isActive: true,
+      metadata: {
+        textVerification: textValidation || null,
+      },
     });
 
     if (req.user) {
@@ -115,23 +121,41 @@ const createIncident = async (req, res) => {
     req.io?.emit('new_incident', plain);
     res.status(201).json({ incident: plain });
 
-    // Background asynchronous AI verification
+    // Background asynchronous AI verification (including Gemini Vision + location verification)
     (async () => {
       try {
         const aiResult = await verifyIncident({
           category,
+          title,
           description,
           severity: parseInt(severity),
           mediaUrls: mediaUrls || [],
+          mediaMeta: mediaMeta || [],
           timestamp: new Date(),
-          location: { lng: parseFloat(lng), lat: parseFloat(lat) },
+          location: {
+            lng: parseFloat(lng),
+            lat: parseFloat(lat),
+            address,
+            city,
+            country,
+          },
         }).catch(() => null);
 
         if (!aiResult) return;
 
+        const updatedMetadata = {
+          textVerification: textValidation || null,
+          imageVerification: aiResult.image_verification || null,
+        };
+
         if (aiResult.is_fake) {
           // It was a fake! Revert and penalize.
-          await Incident.findByIdAndUpdate(incident._id, { isFake: true, isActive: false });
+          await Incident.findByIdAndUpdate(incident._id, {
+            isFake: true,
+            isActive: false,
+            aiConfidence: aiResult.confidence_score,
+            metadata: updatedMetadata,
+          });
 
           if (req.user) {
             // Deduct the optimistic +10 points AND slap a -20 point penalty
@@ -145,7 +169,8 @@ const createIncident = async (req, res) => {
             id: incident._id,
             isActive: false,
             isFake: true,
-            authorId: req.user ? req.user._id : null
+            fakeReason: aiResult.image_verification?.reason || 'Flagged by AI verification',
+            authorId: req.user ? req.user._id : null,
           });
         } else {
           // It's genuine! Update with rich AI data.
@@ -155,11 +180,14 @@ const createIncident = async (req, res) => {
             riskScore: aiResult.risk_score,
             riskLevel: aiResult.risk_level,
             isSensitive: aiResult.is_sensitive,
+            metadata: updatedMetadata,
           });
           req.io?.emit('update_incident', {
             id: incident._id,
+            aiConfidence: aiResult.confidence_score,
             aiTags: aiResult.ai_tags,
-            riskLevel: aiResult.risk_level
+            riskLevel: aiResult.risk_level,
+            metadata: updatedMetadata,
           });
         }
       } catch (err) {

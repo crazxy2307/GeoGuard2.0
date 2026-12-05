@@ -40,7 +40,9 @@ export const useSocket = () => {
           addNotification({
             type: 'error',
             title: '🚨 Fraudulent Post Detected',
-            message: 'Your recent incident report was flagged as a fake by our AI moderation system. It has been removed and your trust score was penalized.',
+            message: update.fakeReason
+              ? `Your recent incident report was removed: ${update.fakeReason}`
+              : 'Your recent incident report was flagged as a fake by our AI moderation system. It has been removed and your trust score was penalized.',
           });
         } else {
           addNotification({
