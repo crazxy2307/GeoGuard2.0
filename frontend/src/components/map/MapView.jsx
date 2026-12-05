@@ -54,7 +54,7 @@ export default function MapView({ onIncidentClick, mapRef: externalMapRef }) {
   const markersRef = useRef({});
   const [mapReady, setMapReady] = useState(false);
 
-  const { viewport, liveIncidents, userLocation, showHeatmap, showSatellite, showSafeZones, setViewport, selectedIncident, pickingLocation, reportLocation } = useAppStore();
+  const { viewport, liveIncidents, userLocation, showHeatmap, showSatellite, showSafeZones, setViewport, selectedIncident, pickingLocation, reportLocation, mapFocus, setMapFocus } = useAppStore();
 
   const getMapStyle = () => {
     const token = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -205,23 +205,17 @@ export default function MapView({ onIncidentClick, mapRef: externalMapRef }) {
     map.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 13, duration: 1500 });
   }, [userLocation, mapReady]);
 
-  // focus on specific location (from store subscription)
+  // focus on specific location (reactive to mapFocus state changes)
   useEffect(() => {
-    const unsub = useAppStore.subscribe(
-      (state) => state.mapFocus,
-      (mapFocus) => {
-        if (!map.current || !mapFocus) return;
-        map.current.flyTo({
-          center: [mapFocus.lng, mapFocus.lat],
-          zoom: mapFocus.zoom || 15,
-          essential: true,
-          duration: 1200,
-        });
-        useAppStore.getState().setMapFocus(null);
-      }
-    );
-    return unsub;
-  }, [mapReady]);
+    if (!map.current || !mapReady || !mapFocus) return;
+    map.current.flyTo({
+      center: [mapFocus.lng, mapFocus.lat],
+      zoom: mapFocus.zoom || 14,
+      essential: true,
+      duration: 1200,
+    });
+    setMapFocus(null);
+  }, [mapFocus, mapReady, setMapFocus]);
 
   // render incident markers
   useEffect(() => {
@@ -411,9 +405,10 @@ export default function MapView({ onIncidentClick, mapRef: externalMapRef }) {
       if (id.startsWith(SZ)) { markersRef.current[id].remove(); delete markersRef.current[id]; }
     });
 
-    if (!showSafeZones || !userLocation) return;
+    const szLoc = userLocation || { lng: viewport?.lng ?? -74.006, lat: viewport?.lat ?? 40.7128 };
+    if (!showSafeZones || !szLoc) return;
 
-    const { lng, lat } = userLocation;
+    const { lng, lat } = szLoc;
     const q = `[out:json][timeout:20];(node["amenity"="hospital"](around:5000,${lat},${lng});node["amenity"="police"](around:5000,${lat},${lng});node["amenity"="fire_station"](around:5000,${lat},${lng}););out body;`;
 
     fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`)

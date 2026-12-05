@@ -108,27 +108,51 @@ function MediaGallery({ mediaMeta = [], mediaUrls = [] }) {
 }
 
 /* ── AI confidence badge ─────────────────────────────────── */
-function AiConfidence({ score, riskLevel }) {
+function AiConfidence({ score, riskLevel, metadata }) {
   if (score === null || score === undefined) return null;
   const pct = Math.round(score * 100);
   const color = riskLevel === 'high' ? '#ef4444' : riskLevel === 'medium' ? '#f59e0b' : '#10b981';
+  const textVer = metadata?.textVerification;
+  const imgVer = metadata?.imageVerification;
 
   return (
-    <div className="flex items-center gap-2 bg-white/5 rounded-xl p-2.5">
-      <Brain className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between mb-0.5">
-          <span className="micro-label">AI CONFIDENCE</span>
-          <span className="text-[10px] font-bold" style={{ color }}>{pct}%</span>
+    <div className="bg-white/5 rounded-xl p-2.5 space-y-2">
+      <div className="flex items-center gap-2">
+        <Brain className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between mb-0.5">
+            <span className="micro-label">AI CONFIDENCE</span>
+            <span className="text-[10px] font-bold" style={{ color }}>{pct}%</span>
+          </div>
+          <div className="h-1 bg-white/10 rounded-full overflow-hidden">
+            <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
+          </div>
         </div>
-        <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
-        </div>
+        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full"
+          style={{ backgroundColor: `${color}20`, color }}>
+          {riskLevel}
+        </span>
       </div>
-      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full"
-        style={{ backgroundColor: `${color}20`, color }}>
-        {riskLevel}
-      </span>
+
+      {(textVer || imgVer) && (
+        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/8">
+          {textVer && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+              Text Score {Math.round((textVer.combined_score ?? 0) * 100)}%
+            </span>
+          )}
+          {imgVer && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/25">
+              Image {Math.round((imgVer.combined_image_score ?? 0) * 100)}% · {
+                imgVer.location_match === 'exif_verified' ? 'GPS Match' :
+                imgVer.location_match === 'exif_nearby' ? 'GPS Nearby' :
+                imgVer.location_match === 'visual_consistent' ? 'Location Match' :
+                imgVer.location_match
+              }
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -245,6 +269,7 @@ export default function IncidentDetailPanel({ onClose }) {
               <AiConfidence
                 score={incident.aiConfidence ?? incident.ai_confidence}
                 riskLevel={incident.riskLevel ?? incident.risk_level}
+                metadata={incident.metadata}
               />
 
               {/* Media gallery */}

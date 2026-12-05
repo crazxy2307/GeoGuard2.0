@@ -99,6 +99,13 @@ export const predictionApi = {
   ask:        (data)   => api.post('/prediction/ask', data),
 };
 
+// Safe Routing
+export const routesApi = {
+  getCorridor: (params) => api.get('/routes/corridor', { params }),
+  evaluate:    (data)   => api.post('/routes/evaluate', data),
+  getSafe:     (data)   => api.post('/routes/safe', data),
+};
+
 export const sendSOS = async (sosData) => {
   try {
     const response = await callingAgentApi.post('/sos_call', sosData);

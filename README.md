@@ -51,20 +51,22 @@ Instead of showing a static list of reports, it continuously collects incidents 
 - Socket-based location updates for danger-zone detection
 - Live mode toggle for high-frequency tracking
 
-### 4. AI and Prediction
+### 4. AI, Verification, and Prediction
 
-- AI-assisted incident verification
+- **Combined Text Verification (Semantic + Spam Classifier):** Evaluates semantic relevance to the selected incident category alongside spam/gibberish detection using a single combined score and threshold (`TEXT_VERIFICATION_THRESHOLD`, default `0.55`) before accepting reports
+- **Gemini Vision + Location-Based Image Verification:** Extracts JPEG EXIF GPS coordinates and capture timestamps at upload time (`backend/src/utils/exif.js`) and combines EXIF distance checks (`<= 2 km` verified, `> 30 km` flagged) with Gemini 2.5 Flash visual authenticity and environmental/geographic consistency verification
 - Safety assistant for questions like “Is it safe to go there?”
 - Risk prediction by area
 - Zone analysis using incident data + weather + traffic fusion
-- Explainable risk summaries based on visible incidents
+- Explainable risk summaries and per-incident AI verification badges
 
-### 5. Routing
+### 5. Hazard-Avoiding Smart Routing (Safest Path)
 
-- Safe route vs fast route comparison
-- Route risk scoring based on incident proximity
-- Active journey tracking with GPS updates
-- Destination arrival detection
+- Queries active corridor incidents from MongoDB (`2dsphere` bounding box) along the full origin–destination path
+- Scores candidate routes using exact point-to-polyline segment distances in meters, severity-scaled hazard radii (`250m–620m`), proximity decay, verification/confirmation weights, and recency decay
+- Automatically generates perpendicular avoidance waypoints around intersecting hazards and fetches detour candidates via Mapbox Directions
+- Safe route vs fast route comparison with risk percentages, avoided-hazard counts, extra detour time, pulsing map hazard rings, and active GPS turn-by-turn navigation (`NavigationHUD`)
+- Multi-stage geolocation fallback (high-accuracy GPS → network/Wi-Fi location → IP fallback) and viewport-aware search/Safe Zones
 
 ### 6. SOS Mode
 
@@ -125,16 +127,17 @@ GeoGuard/
 │       ├── hooks/          # React hooks for location, incidents, sockets, news
 │       ├── services/       # Axios API client and Socket.IO client
 │       ├── store/          # Zustand global state
-│       └── utils/          # Helpers, constants, and utility functions
+│       └── utils/          # Helpers, constants, safe routing engine, and utilities
 ├── backend/
 │   └── src/
-│       ├── config/         # MongoDB, Redis, Passport config
-│       ├── controllers/    # Request handlers
+│       ├── config/         # MongoDB (with local fallback), Redis, Passport config
+│       ├── controllers/    # Request handlers (including safe routing & media EXIF)
 │       ├── middleware/     # Auth, validation, and rate limiting
 │       ├── models/         # Mongoose models
-│       ├── routes/         # Express routers
-│       ├── services/       # AI, prediction, email, cloudinary, and data fusion services
-│       └── sockets/        # Socket.IO events and background danger-zone checks
+│       ├── routes/         # Express routers (auth, incidents, routes, prediction, etc.)
+│       ├── services/       # Safe routing, text/image verification, AI, prediction, email, cloudinary
+│       ├── sockets/        # Socket.IO events and background danger-zone checks
+│       └── utils/          # Zero-dependency JPEG EXIF GPS/timestamp parser
 └── calling_agent/          # FastAPI service for SOS voice-call escalation
 ```
 
@@ -223,6 +226,12 @@ TWILIO_AUTH_TOKEN=...
 TWILIO_PHONE_NUMBER=...
 BLAND_API_KEY=...
 GEMINI_API_KEY=...
+MAPBOX_API_KEY=...
+
+# Verification thresholds (optional)
+TEXT_VERIFICATION_THRESHOLD=0.55
+IMAGE_VERIFICATION_THRESHOLD=0.50
+EXIF_MAX_DISTANCE_KM=30
 ```
 
 ### Frontend (`frontend/.env`)
@@ -273,6 +282,14 @@ PUT  /api/users/share-location/:token
 DELETE /api/users/share-location/:token
 ```
 
+### Safe Routing
+
+```text
+GET  /api/routes/corridor?originLng=&originLat=&destLng=&destLat=
+POST /api/routes/evaluate
+POST /api/routes/safe
+```
+
 ### Prediction and AI
 
 ```text
@@ -301,10 +318,12 @@ PATCH /api/admin/users/:id/role
 
 ## Notes for Evaluation
 
-- Redis is optional. If it is unavailable, GeoGuard keeps running with cache disabled.
-- If the Mapbox token is missing, the UI falls back to a dark demo map style.
+- Redis is optional. If it is unavailable, GeoGuard keeps running with an in-memory fallback cache.
+- If the primary `MONGODB_URI` is unreachable (e.g., restricted firewall on port `27017`), the backend automatically falls back to `mongodb://127.0.0.1:27017/geoguard`.
+- In `development`, if SMTP port `587` is blocked during registration, `POST /api/auth/send-verification` logs and returns a `devOtp` fallback.
+- If the Mapbox token is missing, the UI falls back to a dark demo map style and deterministic mock routing.
 - Admin access is role-based. A user must have `role: admin` or `role: moderator` to see the admin panel.
-- The backend uses geospatial indexes (`2dsphere`) for nearby searches and route/risk computations.
+- The backend uses geospatial indexes (`2dsphere`) for nearby searches and corridor route/risk computations.
 - The calling agent is a separate FastAPI service that handles SOS voice escalation.
 
 

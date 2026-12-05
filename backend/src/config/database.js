@@ -1,17 +1,28 @@
 const mongoose = require('mongoose');
 
 const connectDatabase = async () => {
-  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/geoguard';
+  const primaryUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/geoguard';
+  const localFallbackUri = 'mongodb://127.0.0.1:27017/geoguard';
 
   mongoose.set('strictQuery', false);
 
-  await mongoose.connect(uri, {
-    maxPoolSize: 20,
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 45000,
-  });
-
-  console.log('✅ Connected to MongoDB:', mongoose.connection.host);
+  try {
+    await mongoose.connect(primaryUri, {
+      maxPoolSize: 20,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    });
+    console.log('✅ Connected to MongoDB:', mongoose.connection.host);
+  } catch (err) {
+    if (primaryUri === localFallbackUri) throw err;
+    console.warn(`⚠️  Primary MongoDB unavailable (${err.message}). Falling back to local MongoDB...`);
+    await mongoose.connect(localFallbackUri, {
+      maxPoolSize: 20,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    });
+    console.log('✅ Connected to local fallback MongoDB:', mongoose.connection.host);
+  }
 };
 
 mongoose.connection.on('disconnected', () => {

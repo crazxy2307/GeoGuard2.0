@@ -1,6 +1,9 @@
-// Simulated AI incident verification service
-// Replace keyword logic with a real model call in production
+// AI incident verification service
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const {
+  verifyIncidentText,
+} = require('./textVerification.service');
+const { verifyIncidentImage } = require('./imageVerification.service');
 
 const RISK_WEIGHTS = {
   fire: 0.92, crime: 0.85, medical: 0.82, accident: 0.78,
@@ -26,13 +29,14 @@ const SENSITIVE_KEYWORDS = [
   'gore', 'explicit', 'weapon', 'gun', 'knife',
 ];
 
-const verifyIncident = async ({ category, description = '', severity, mediaUrls = [], timestamp, location }) => {
+const verifyIncident = async ({ category, title = '', description = '', severity, mediaUrls = [], mediaMeta = [], timestamp, location }) => {
   const base = RISK_WEIGHTS[category] || 0.50;
   let confidence = base;
   let isFake = false;
   let aiTags = [];
   let riskLevel = 'low';
   let riskScore = 0;
+  let imageVerification = null;
 
   // Description quality boost
   const words = description.toLowerCase().split(/\W+/).filter(w => w.length > 3);
@@ -44,61 +48,30 @@ const verifyIncident = async ({ category, description = '', severity, mediaUrls 
   const descTags = words.filter(w => baseTags.some(t => t.includes(w) || w.includes(t))).slice(0, 2);
   aiTags = [...new Set([...baseTags.slice(0, 2), ...descTags])].slice(0, 5);
 
-  // Gemini Vision Verification if image is provided
-  if (process.env.GEMINI_API_KEY && mediaUrls.length > 0) {
+  // Gemini Vision + Location Verification if media is provided
+  if (mediaUrls.length > 0 || mediaMeta.length > 0) {
     try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
-        generationConfig: { responseMimeType: "application/json" }
+      imageVerification = await verifyIncidentImage({
+        category,
+        title,
+        description,
+        mediaUrls,
+        mediaMeta,
+        location: location || {},
       });
 
-      const response = await fetch(mediaUrls[0]);
-      if (response.ok) {
-        const arrayBuffer = await response.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const base64Data = buffer.toString('base64');
-        const mimeType = response.headers.get('content-type') || 'image/jpeg';
-
-        const prompt = `
-You are an expert fraud detection AI for a community incident mapping app. 
-The user reported a "${category}" incident with this description: "${description}".
-Analyze the attached image. Does the image depict an actual scene relevant to the report, or is it a fake, a meme, a stock photo, or completely unrelated?
-
-Respond strictly with JSON:
-{
-  "is_fake": boolean,
-  "confidence_boost": float (between -0.5 and 0.5, positive if it strongly supports the report, negative if suspicious),
-  "tags": [string, up to 5 descriptive tags of what is actually in the image]
-}
-        `;
-
-        const result = await model.generateContent([
-          prompt,
-          {
-            inlineData: {
-              data: base64Data,
-              mimeType: mimeType
-            }
-          }
-        ]);
-
-        const text = result.response.text();
-        const parsed = JSON.parse(text);
-
-        isFake = parsed.is_fake === true;
-        confidence = Math.max(0.1, Math.min(1, confidence + (parsed.confidence_boost || 0)));
-        if (parsed.tags && parsed.tags.length > 0) {
-          aiTags = [...new Set([...aiTags, ...parsed.tags])].slice(0, 6);
+      if (imageVerification) {
+        isFake = imageVerification.is_fake === true;
+        const delta = (imageVerification.combined_image_score - 0.5) * 0.7;
+        confidence = Math.max(0.05, Math.min(1, confidence + delta));
+        if (imageVerification.tags?.length) {
+          aiTags = [...new Set([...aiTags, ...imageVerification.tags])].slice(0, 6);
         }
       }
     } catch (err) {
-      console.error('Vision AI Verification Error:', err);
-      confidence = Math.min(1, confidence + 0.08); // Fallback
+      console.error('Vision + Location AI Verification Error:', err);
+      confidence = Math.min(1, confidence + 0.05);
     }
-  } else {
-    // Basic media boost if no AI Vision available or no media
-    confidence = Math.min(1, confidence + mediaUrls.length * 0.08);
   }
 
   // Time factor (night incidents slightly higher confidence)
@@ -123,6 +96,7 @@ Respond strictly with JSON:
     risk_score: Math.round(riskScore * 100) / 100,
     is_sensitive: isSensitive,
     is_fake: isFake,
+    image_verification: imageVerification,
     verified_at: new Date(),
   };
 };
@@ -205,52 +179,12 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
   };
 };
 
-// Validates if the text submitted by the user is gibberish or spam
-const validateIncidentText = async (category, title, description = '') => {
-  if (process.env.GEMINI_API_KEY) {
-    try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
-        generationConfig: { responseMimeType: "application/json" }
-      });
-
-      const prompt = `
-You are an AI spam filter for an incident reporting app.
-A user reported a "${category}" incident.
-Title: "${title}"
-Description: "${description}"
-
-Determine if the text provided by the user is complete gibberish (e.g., keyboard mashing like "asdfghjkl"), completely nonsensical/random spam, or if it constitutes a real, meaningful attempt to describe an incident (even if brief or poorly spelled).
-
-Respond strictly with JSON:
-{
-  "is_spam": boolean,
-  "reason": "brief explanation"
-}
-      `;
-
-      const result = await model.generateContent(prompt);
-      const text = result.response.text();
-      const parsed = JSON.parse(text);
-      return parsed;
-    } catch (err) {
-      console.error('Text validation AI error:', err);
-    }
-  }
-
-  // Basic heuristic fallback (if AI is down)
-  const combined = `${title} ${description}`;
-  // Check for repeated chars (aaaa)
-  const hasSpamChars = /(.)\1{4,}/.test(combined);
-  // Check if it's gibberish (mostly consonants, or very short and no vowels)
-  const hasNoVowels = !/[aeiouy]/i.test(combined);
-  const isGibberish = (combined.length > 5 && hasNoVowels);
-
-  if (hasSpamChars || isGibberish) {
-    return { is_spam: true, reason: 'Text appears to be gibberish or spam.' };
-  }
-  return { is_spam: false, reason: 'Looks valid' };
+const validateIncidentText = async (categoryOrPayload, titleArg, descriptionArg = '') => {
+  const payload =
+    categoryOrPayload && typeof categoryOrPayload === 'object'
+      ? categoryOrPayload
+      : { category: categoryOrPayload, title: titleArg, description: descriptionArg };
+  return verifyIncidentText(payload);
 };
 
 module.exports = { verifyIncident, assessSafety, validateIncidentText };
