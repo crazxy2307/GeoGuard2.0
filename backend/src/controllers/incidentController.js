@@ -106,6 +106,14 @@ const createIncident = async (req, res) => {
       isActive: true,
       metadata: {
         textVerification: textValidation || null,
+        spamFilter: textValidation ? {
+          tier: textValidation.tier,
+          decision: textValidation.decision,
+          label: textValidation.label || null,
+          confidence: textValidation.confidence ?? null,
+          scores: textValidation.scores || null,
+          latencyMs: textValidation.latencyMs ?? null,
+        } : null,
       },
     });
 
@@ -144,6 +152,7 @@ const createIncident = async (req, res) => {
         if (!aiResult) return;
 
         const updatedMetadata = {
+          ...(incident.metadata || {}),
           textVerification: textValidation || null,
           imageVerification: aiResult.image_verification || null,
         };
