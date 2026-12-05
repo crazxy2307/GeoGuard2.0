@@ -105,6 +105,8 @@ const createIncident = async (req, res) => {
         spamFilter: textValidation ? {
           tier: textValidation.tier,
           decision: textValidation.decision,
+          label: textValidation.label || null,
+          confidence: textValidation.confidence ?? null,
           scores: textValidation.scores || null,
           latencyMs: textValidation.latencyMs ?? null,
         } : null,

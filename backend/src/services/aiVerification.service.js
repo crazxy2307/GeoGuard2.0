@@ -2,6 +2,7 @@
 // Replace keyword logic with a real model call in production
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { evaluateSemanticTier1 } = require('./semanticFilter.service');
+const { classifyIncidentTier2 } = require('./spamClassifier.service');
 
 const RISK_WEIGHTS = {
   fire: 0.92, crime: 0.85, medical: 0.82, accident: 0.78,
@@ -232,7 +233,23 @@ const validateIncidentText = async (category, title, description = '') => {
     };
   }
 
-  // Tier 2: escalated borderline cases (or Tier 1 unavailable)
+  // Tier 2: specialized CPU ONNX DeBERTa-v3-xsmall classifier
+  const tier2 = await classifyIncidentTier2({ category, title, description });
+  if (tier2.available) {
+    return {
+      is_spam: tier2.is_spam,
+      reason: tier2.reason,
+      tier: tier2.tier,
+      decision: tier2.decision,
+      label: tier2.label,
+      confidence: tier2.confidence,
+      probabilities: tier2.probabilities,
+      scores: tier1.scores,
+      latencyMs: (tier1.latencyMs || 0) + (tier2.latencyMs || 0),
+    };
+  }
+
+  // Fallback: Gemini API (only if Tier 2 local ONNX classifier is unavailable)
   if (process.env.GEMINI_API_KEY) {
     try {
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
