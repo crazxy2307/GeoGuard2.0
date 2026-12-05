@@ -101,6 +101,14 @@ const createIncident = async (req, res) => {
       thumbnail,
       isFake: false,
       isActive: true,
+      metadata: {
+        spamFilter: textValidation ? {
+          tier: textValidation.tier,
+          decision: textValidation.decision,
+          scores: textValidation.scores || null,
+          latencyMs: textValidation.latencyMs ?? null,
+        } : null,
+      },
     });
 
     if (req.user) {

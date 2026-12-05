@@ -1,6 +1,7 @@
 // Simulated AI incident verification service
 // Replace keyword logic with a real model call in production
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { evaluateSemanticTier1 } = require('./semanticFilter.service');
 
 const RISK_WEIGHTS = {
   fire: 0.92, crime: 0.85, medical: 0.82, accident: 0.78,
@@ -205,8 +206,33 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
   };
 };
 
-// Validates if the text submitted by the user is gibberish or spam
+// Two-tier spam filter: Tier 1 (local Gemma semantic matching) -> Tier 2 (classifier)
 const validateIncidentText = async (category, title, description = '') => {
+  const tier1 = await evaluateSemanticTier1({ category, title, description });
+
+  if (tier1.decision === 'reject') {
+    return {
+      is_spam: true,
+      reason: tier1.reason,
+      tier: tier1.tier,
+      decision: tier1.decision,
+      scores: tier1.scores,
+      latencyMs: tier1.latencyMs,
+    };
+  }
+
+  if (tier1.decision === 'pass') {
+    return {
+      is_spam: false,
+      reason: tier1.reason,
+      tier: tier1.tier,
+      decision: tier1.decision,
+      scores: tier1.scores,
+      latencyMs: tier1.latencyMs,
+    };
+  }
+
+  // Tier 2: escalated borderline cases (or Tier 1 unavailable)
   if (process.env.GEMINI_API_KEY) {
     try {
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
@@ -233,24 +259,43 @@ Respond strictly with JSON:
       const result = await model.generateContent(prompt);
       const text = result.response.text();
       const parsed = JSON.parse(text);
-      return parsed;
+      return {
+        ...parsed,
+        tier: 'tier2_gemini',
+        decision: parsed.is_spam ? 'reject' : 'pass',
+        scores: tier1.scores,
+        latencyMs: tier1.latencyMs,
+      };
     } catch (err) {
       console.error('Text validation AI error:', err);
     }
   }
 
-  // Basic heuristic fallback (if AI is down)
+  // Basic heuristic fallback (if Tier 2 is unavailable)
   const combined = `${title} ${description}`;
-  // Check for repeated chars (aaaa)
   const hasSpamChars = /(.)\1{4,}/.test(combined);
-  // Check if it's gibberish (mostly consonants, or very short and no vowels)
   const hasNoVowels = !/[aeiouy]/i.test(combined);
   const isGibberish = (combined.length > 5 && hasNoVowels);
 
   if (hasSpamChars || isGibberish) {
-    return { is_spam: true, reason: 'Text appears to be gibberish or spam.' };
+    return {
+      is_spam: true,
+      reason: 'Text appears to be gibberish or spam.',
+      tier: 'tier2_heuristic',
+      decision: 'reject',
+      scores: tier1.scores,
+      latencyMs: tier1.latencyMs,
+    };
   }
-  return { is_spam: false, reason: 'Looks valid' };
+
+  return {
+    is_spam: false,
+    reason: 'Looks valid',
+    tier: 'tier2_heuristic',
+    decision: 'pass',
+    scores: tier1.scores,
+    latencyMs: tier1.latencyMs,
+  };
 };
 
 module.exports = { verifyIncident, assessSafety, validateIncidentText };
