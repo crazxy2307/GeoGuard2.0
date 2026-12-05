@@ -336,4 +336,3 @@ module.exports = {
   computeSemanticHeuristic,
   verifyIncidentText,
 };
-

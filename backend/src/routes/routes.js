@@ -10,4 +10,3 @@ router.post('/evaluate', evaluateRoutes);
 router.post('/safe', getSafeRoute);
 
 module.exports = router;
-

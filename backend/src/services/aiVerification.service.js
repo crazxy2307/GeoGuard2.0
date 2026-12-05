@@ -1,12 +1,9 @@
 // AI incident verification service
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const {
-  TEXT_VERIFICATION_THRESHOLD,
   verifyIncidentText,
 } = require('./textVerification.service');
 const { verifyIncidentImage } = require('./imageVerification.service');
-const { evaluateSemanticTier1 } = require('./semanticFilter.service');
-const { classifyIncidentTier2 } = require('./spamClassifier.service');
 
 const RISK_WEIGHTS = {
   fire: 0.92, crime: 0.85, medical: 0.82, accident: 0.78,
@@ -182,93 +179,12 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
   };
 };
 
-// Combined text verification: unifies Tier-1 (Ollama semantic), Tier-2 (ONNX DeBERTa),
-// and Gemini + heuristic semantic/spam classifiers into ONE combined score and ONE threshold.
 const validateIncidentText = async (categoryOrPayload, titleArg, descriptionArg = '') => {
-  const startedAt = Date.now();
   const payload =
     categoryOrPayload && typeof categoryOrPayload === 'object'
       ? categoryOrPayload
       : { category: categoryOrPayload, title: titleArg, description: descriptionArg };
-  const { category = 'other', title = '', description = '' } = payload;
-
-  const [tier1, tier2, baseCheck] = await Promise.all([
-    evaluateSemanticTier1({ category, title, description }).catch(() => null),
-    classifyIncidentTier2({ category, title, description }).catch(() => null),
-    verifyIncidentText({ category, title, description }),
-  ]);
-
-  if (tier1?.tier === 'tier1_hygiene' && tier1.is_spam) {
-    return {
-      ...baseCheck,
-      is_spam: true,
-      passed: false,
-      combined_score: Math.min(baseCheck.combined_score, 0.15),
-      reason: tier1.reason || baseCheck.reason,
-      tier: tier1.tier,
-      decision: 'reject',
-      scores: tier1.scores || null,
-      latencyMs: Date.now() - startedAt,
-    };
-  }
-
-  let semanticScore = baseCheck.semantic_score;
-  let spamScore = baseCheck.spam_score;
-  const activeTiers = [baseCheck.source];
-
-  if (tier1?.scores && typeof tier1.scores.maxCategorySim === 'number') {
-    const tier1Semantic = Math.max(
-      0,
-      Math.min(1, tier1.scores.maxCategorySim + Math.max(0, tier1.scores.margin || 0))
-    );
-    semanticScore = Math.max(0, Math.min(1, 0.5 * semanticScore + 0.5 * tier1Semantic));
-    activeTiers.push(tier1.tier);
-  }
-
-  if (tier2?.available && tier2.probabilities) {
-    const t2Spam = Math.max(
-      0,
-      Math.min(1, (tier2.probabilities.spam || 0) + (tier2.probabilities.off_topic || 0) * 0.85)
-    );
-    spamScore = Math.max(0, Math.min(1, 0.5 * spamScore + 0.5 * t2Spam));
-    if (typeof tier2.probabilities.genuine === 'number') {
-      semanticScore = Math.max(
-        0,
-        Math.min(1, 0.65 * semanticScore + 0.35 * tier2.probabilities.genuine)
-      );
-    }
-    activeTiers.push(tier2.tier);
-  }
-
-  semanticScore = Math.round(semanticScore * 100) / 100;
-  spamScore = Math.round(spamScore * 100) / 100;
-  const legitimacyScore = Math.round((1 - spamScore) * 100) / 100;
-  const combinedScore = Math.round((0.55 * semanticScore + 0.45 * legitimacyScore) * 100) / 100;
-  const passed = combinedScore >= TEXT_VERIFICATION_THRESHOLD;
-
-  const reason = passed
-    ? (tier2?.available ? tier2.reason : baseCheck.reason)
-    : (tier2?.is_spam ? tier2.reason : baseCheck.reason);
-
-  return {
-    ...baseCheck,
-    is_spam: !passed,
-    passed,
-    combined_score: combinedScore,
-    threshold: TEXT_VERIFICATION_THRESHOLD,
-    semantic_score: semanticScore,
-    spam_score: spamScore,
-    legitimacy_score: legitimacyScore,
-    reason,
-    source: activeTiers.join('+'),
-    tier: tier2?.available ? tier2.tier : tier1?.scores ? tier1.tier : baseCheck.source,
-    decision: passed ? 'pass' : 'reject',
-    label: tier2?.label || (passed ? 'genuine' : 'spam'),
-    confidence: combinedScore,
-    probabilities: tier2?.probabilities || null,
-    scores: tier1?.scores || null,
-    latencyMs: Date.now() - startedAt,
-  };
+  return verifyIncidentText(payload);
 };
 
 module.exports = { verifyIncident, assessSafety, validateIncidentText };

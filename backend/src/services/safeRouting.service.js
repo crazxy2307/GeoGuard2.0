@@ -474,4 +474,3 @@ module.exports = {
   fetchMapboxDirections,
   fetchCorridorIncidents,
 };
-

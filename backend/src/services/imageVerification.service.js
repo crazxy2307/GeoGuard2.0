@@ -290,4 +290,3 @@ module.exports = {
   haversineKm,
   verifyIncidentImage,
 };
-

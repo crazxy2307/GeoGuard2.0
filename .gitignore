@@ -133,6 +133,3 @@ dist-ssr/
 venv/
 __pycache__/
 *.pyc
-
-# Local trained ML model weights
-backend/models/

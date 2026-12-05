@@ -182,4 +182,3 @@ const extractExifMetadata = (buffer) => {
 };
 
 module.exports = { extractExifMetadata };
-
