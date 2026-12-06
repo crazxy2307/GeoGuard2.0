@@ -5,6 +5,10 @@ const incidentSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     category: { type: String, required: true, index: true },
     subcategory: String,
+    clientReportId: String,
+    reportedAt: Date,
+    locationAccuracy: { type: Number, min: 0 },
+    requestFingerprint: String,
     title: { type: String, required: true, trim: true, maxlength: 255 },
     description: { type: String, trim: true },
     severity: { type: Number, required: true, min: 1, max: 5, default: 3 },
@@ -21,10 +25,11 @@ const incidentSchema = new mongoose.Schema(
       url: String,
       thumbnail: String,
       lowRes: String,
-      type: { type: String, enum: ['image', 'video'], default: 'image' },
+      type: { type: String, enum: ['image', 'video', 'audio'], default: 'image' },
       isSensitive: { type: Boolean, default: false },
     }],
     thumbnail: String,
+    mediaPending: { type: Boolean, default: false },
     tags: [String],
     // AI verification fields
     aiConfidence: { type: Number, min: 0, max: 1, default: null },
@@ -60,6 +65,7 @@ const incidentSchema = new mongoose.Schema(
   }
 );
 
+incidentSchema.index({ userId: 1, clientReportId: 1 }, { unique: true, partialFilterExpression: { clientReportId: { $type: 'string' } } });
 incidentSchema.index({ location: '2dsphere' });
 incidentSchema.index({ createdAt: -1 });
 incidentSchema.index({ severity: -1 });

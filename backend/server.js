@@ -27,6 +27,22 @@ const start = async () => {
 
     app.set('io', io);
     setupSockets(io);
+    // Critical timers run independently of optional push network latency.
+    const workers = [
+      () => require('./src/services/emergencyDispatch').dispatchPendingSos(require('./src/models/sosAlert')),
+      () => require('./src/services/journeyTimer').checkJourneys(require('./src/models/journey')),
+      () => require('./src/services/pushDelivery').deliverPush(),
+      () => require('./src/services/mediaCleanup').cleanupMedia(),
+    ];
+    const busy = new Set();
+    const runSafetyWorkers = () => workers.forEach(async (worker, index) => {
+      if (busy.has(index)) return;
+      busy.add(index);
+      try { await worker(); } catch (error) { console.error('Safety worker error:', error.name); }
+      finally { busy.delete(index); }
+    });
+    const safetyTimer = setInterval(runSafetyWorkers, 30000);
+    runSafetyWorkers();
 
     server.listen(PORT, () => {
       console.log(`\nGeoGuard backend running on http://localhost:${PORT}`);
@@ -36,6 +52,7 @@ const start = async () => {
 
     const shutdown = async (signal) => {
       console.log(`\n${signal} received, shutting down...`);
+      clearInterval(safetyTimer);
       server.close(() => process.exit(0));
     };
 

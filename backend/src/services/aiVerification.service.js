@@ -1,5 +1,5 @@
-// Simulated AI incident verification service
-// Replace keyword logic with a real model call in production
+const { geminiModelName } = require('./geminiModel');
+// Optional model suggestions and transparent keyword tags never establish incident verification.
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const RISK_WEIGHTS = {
@@ -26,114 +26,44 @@ const SENSITIVE_KEYWORDS = [
   'gore', 'explicit', 'weapon', 'gun', 'knife',
 ];
 
-const verifyIncident = async ({ category, description = '', severity, mediaUrls = [], timestamp, location }) => {
-  const base = RISK_WEIGHTS[category] || 0.50;
-  let confidence = base;
-  let isFake = false;
-  let aiTags = [];
-  let riskLevel = 'low';
-  let riskScore = 0;
-
-  // Description quality boost
-  const words = description.toLowerCase().split(/\W+/).filter(w => w.length > 3);
-  if (words.length > 5) confidence = Math.min(1, confidence + 0.04);
-  if (words.length > 12) confidence = Math.min(1, confidence + 0.04);
-
-  // Base tags logic
-  const baseTags = AI_TAGS[category] || [];
-  const descTags = words.filter(w => baseTags.some(t => t.includes(w) || w.includes(t))).slice(0, 2);
-  aiTags = [...new Set([...baseTags.slice(0, 2), ...descTags])].slice(0, 5);
-
-  // Gemini Vision Verification if image is provided
-  if (process.env.GEMINI_API_KEY && mediaUrls.length > 0) {
-    try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
-        generationConfig: { responseMimeType: "application/json" }
-      });
-
-      const response = await fetch(mediaUrls[0]);
-      if (response.ok) {
-        const arrayBuffer = await response.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const base64Data = buffer.toString('base64');
-        const mimeType = response.headers.get('content-type') || 'image/jpeg';
-
-        const prompt = `
-You are an expert fraud detection AI for a community incident mapping app. 
-The user reported a "${category}" incident with this description: "${description}".
-Analyze the attached image. Does the image depict an actual scene relevant to the report, or is it a fake, a meme, a stock photo, or completely unrelated?
-
-Respond strictly with JSON:
-{
-  "is_fake": boolean,
-  "confidence_boost": float (between -0.5 and 0.5, positive if it strongly supports the report, negative if suspicious),
-  "tags": [string, up to 5 descriptive tags of what is actually in the image]
-}
-        `;
-
-        const result = await model.generateContent([
-          prompt,
-          {
-            inlineData: {
-              data: base64Data,
-              mimeType: mimeType
-            }
-          }
-        ]);
-
-        const text = result.response.text();
-        const parsed = JSON.parse(text);
-
-        isFake = parsed.is_fake === true;
-        confidence = Math.max(0.1, Math.min(1, confidence + (parsed.confidence_boost || 0)));
-        if (parsed.tags && parsed.tags.length > 0) {
-          aiTags = [...new Set([...aiTags, ...parsed.tags])].slice(0, 6);
-        }
-      }
-    } catch (err) {
-      console.error('Vision AI Verification Error:', err);
-      confidence = Math.min(1, confidence + 0.08); // Fallback
+const withTimeout = async (promise, ms = 8000) => {
+  let timer;
+  try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('AI timeout')), ms); })]); }
+  finally { clearTimeout(timer); }
+};
+const verifyIncident = async ({ category, description = '', severity, mediaUrls = [] }) => {
+  // Suggestions are not calibrated confidence and never establish verification.
+  const tags = (AI_TAGS[category] || []).filter(tag => description.toLowerCase().includes(tag));
+  let suspectedFake = false;
+  if (process.env.GEMINI_API_KEY && mediaUrls.length) {
+    const url = new URL(mediaUrls[0]);
+    const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+    if (cloud && url.protocol === 'https:' && url.hostname === 'res.cloudinary.com' && url.pathname.startsWith(`/${cloud}/`)) {
+      try {
+        const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+        if (!response.ok || !response.headers.get('content-type')?.startsWith('image/') || Number(response.headers.get('content-length')) > 5 * 1024 * 1024) throw new Error('Unsupported verification media');
+        const reader = response.body.getReader(), chunks = []; let bytes = 0;
+        while (true) { const { done, value } = await reader.read(); if (done) break; bytes += value.length; if (bytes > 5 * 1024 * 1024) { await reader.cancel(); throw new Error('Media too large'); } chunks.push(value); }
+        const model = new GoogleGenerativeAI(process.env.GEMINI_API_KEY).getGenerativeModel({ model: geminiModelName(), generationConfig: { responseMimeType: 'application/json' } });
+        const result = await withTimeout(model.generateContent([{ text: `Suggest whether the attached image needs human review for this untrusted report: ${category}: ${description}. Return JSON {"needs_review": boolean}. Do not establish truth.` }, { inlineData: { data: Buffer.concat(chunks).toString('base64'), mimeType: response.headers.get('content-type') } }]));
+        suspectedFake = JSON.parse(result.response.text()).needs_review === true;
+      } catch { /* Keep unverified; no invented confidence on failure. */ }
     }
-  } else {
-    // Basic media boost if no AI Vision available or no media
-    confidence = Math.min(1, confidence + mediaUrls.length * 0.08);
   }
-
-  // Time factor (night incidents slightly higher confidence)
-  const hour = timestamp ? new Date(timestamp).getHours() : new Date().getHours();
-  if (hour >= 22 || hour <= 5) confidence = Math.min(1, confidence + 0.03);
-
-  // Severity alignment penalty
-  const expectedSev = base * 5;
-  if (Math.abs(expectedSev - severity) > 2) confidence = Math.max(0.1, confidence - 0.08);
-
-  // Sensitive content detection
-  const isSensitive = SENSITIVE_KEYWORDS.some(k => description.toLowerCase().includes(k)) || severity >= 5;
-
-  // Risk score
-  riskScore = confidence * 0.55 + (severity / 5) * 0.45;
-  riskLevel = riskScore >= 0.70 ? 'high' : riskScore >= 0.40 ? 'medium' : 'low';
-
-  return {
-    confidence_score: Math.round(confidence * 100) / 100,
-    ai_tags: aiTags,
-    risk_level: riskLevel,
-    risk_score: Math.round(riskScore * 100) / 100,
-    is_sensitive: isSensitive,
-    is_fake: isFake,
-    verified_at: new Date(),
-  };
+  return { confidence_score: null, ai_tags: tags, risk_score: severity / 5,
+    risk_level: severity >= 4 ? 'high' : severity >= 3 ? 'medium' : 'low',
+    is_sensitive: severity >= 5 || SENSITIVE_KEYWORDS.some(word => description.toLowerCase().includes(word)),
+    is_fake: false, needs_review: suspectedFake, assessment_source: 'severity heuristic', verified_at: null };
 };
 
 // "Is it safe to go to X?" — AI decision assistant
 const assessSafety = async ({ question, lat, lng, recentIncidents = [] }) => {
+  if (!recentIncidents.length) return { risk_level: 'unknown', risk_score: null, incident_count: 0, main_concern: null, message: 'No recent reports found. Insufficient current information; this does not establish safety.', recommendation: 'Use caution and seek current local information.', generated_at: new Date() };
   if (process.env.GEMINI_API_KEY) {
     try {
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
       const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
+        model: geminiModelName(),
         generationConfig: { responseMimeType: "application/json" }
       });
 
@@ -149,19 +79,19 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
 - "risk_level": string, exactly one of "low", "medium", or "high"
 - "risk_score": integer from 0 to 100
 - "message": a brief explanation string (include an emoji at the start like ⚠️, 🟡, or ✅)
-- "main_concern": string denoting the primary incident category (e.g., "traffic", "fire", "crime"), or null if mostly safe
+- "main_concern": reported incident category or null. Never assert that an area or route is safe. No reported incidents means insufficient evidence, not safety. Clearly label your answer as an unverified suggestion.
 - "incident_count": integer, the total number of nearby incidents
 - "recommendation": short string advising the user what to do
 `;
-      const result = await model.generateContent(prompt);
+      const result = await withTimeout(model.generateContent(prompt));
       const response = await result.response;
       const text = response.text();
       const parsed = JSON.parse(text);
 
       return {
         risk_level: parsed.risk_level || 'low',
-        risk_score: parsed.risk_score || 0,
-        message: parsed.message || 'Analysis complete.',
+        risk_score: null,
+        message: 'Unverified AI suggestion. Reports may be incomplete. ' + (parsed.message || 'Analysis unavailable.'),
         main_concern: parsed.main_concern || null,
         incident_count: parsed.incident_count || recentIncidents.length,
         recommendation: parsed.recommendation || 'Stay alert',
@@ -187,7 +117,7 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
   const messages = {
     high: `⚠️ High risk area — ${severe} severe incidents nearby. Recommend alternative route.`,
     medium: `🟡 Moderate risk — ${total} incidents in the area. Exercise caution.`,
-    low: `✅ Area looks clear — only ${total} minor reports nearby. Safe to proceed.`,
+    low: `Lower reported risk from ${total} reports. Available reports may be incomplete; safety cannot be established.`,
   };
 
   return {
@@ -200,7 +130,7 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
       ? 'Take an alternative route or delay your trip'
       : riskLevel === 'medium'
         ? 'Proceed with caution and stay alert'
-        : 'Safe to proceed normally',
+        : 'Use caution; reports may be incomplete',
     generated_at: new Date(),
   };
 };
@@ -211,7 +141,7 @@ const validateIncidentText = async (category, title, description = '') => {
     try {
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
       const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
+        model: geminiModelName(),
         generationConfig: { responseMimeType: "application/json" }
       });
 
@@ -230,7 +160,7 @@ Respond strictly with JSON:
 }
       `;
 
-      const result = await model.generateContent(prompt);
+      const result = await withTimeout(model.generateContent(prompt));
       const text = result.response.text();
       const parsed = JSON.parse(text);
       return parsed;
@@ -275,7 +205,7 @@ const assessCommentRelevance = async ({ incident = {}, text = '', parentText = '
     try {
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
       const model = genAI.getGenerativeModel({
-        model: 'gemini-2.5-flash',
+        model: geminiModelName(),
         generationConfig: { responseMimeType: 'application/json' },
       });
 
@@ -306,7 +236,7 @@ Rules:
 - Spam means gibberish, repeated chars, or promotional abuse.
       `;
 
-      const result = await model.generateContent(prompt);
+      const result = await withTimeout(model.generateContent(prompt));
       const textResult = result.response.text();
       const parsed = JSON.parse(textResult);
       if (parsed && parsed.verdict) return parsed;

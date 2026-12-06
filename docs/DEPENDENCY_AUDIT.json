@@ -1,0 +1,26 @@
+{
+  "captured_on": "2026-12-05",
+  "note": "Follow-up: Vite 7 / compatible ESLint 9 flat config, unused router removal, Nodemailer 10, Node watch instead of nodemon, patched qs/ws overrides. npm audit full dependency snapshots; not a security certification.",
+  "frontend": {
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "advisories": {}
+  },
+  "backend": {
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "advisories": {}
+  }
+}

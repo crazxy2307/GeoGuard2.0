@@ -10,12 +10,14 @@
     --surface-2: 26 34 53;   /* #1a2235 */
     --surface-3: 31 45 68;   /* #1f2d44 */
     --fg: 255 255 255;
+    --primary: 59 130 246;
+    --primary-hover: 37 99 235;
     --border-base: 255 255 255;
     --panel-bg: rgba(17,24,39,0.97);
     --panel-border: rgba(255,255,255,0.10);
     --input-bg: rgba(255,255,255,0.05);
-    --muted: rgba(255,255,255,0.40);
-    --subtle: rgba(255,255,255,0.24);
+    --muted: rgba(255,255,255,0.65);
+    --subtle: rgba(255,255,255,0.60);
     --scrollbar-thumb: rgba(255,255,255,0.18);
   }
 
@@ -25,21 +27,23 @@
     --surface-2: 241 245 249; /* #F1F5F9 */
     --surface-3: 226 232 240; /* #E2E8F0 */
     --fg: 15 23 42;
+    --primary: 29 78 216;
+    --primary-hover: 30 64 175;
     --border-base: 15 23 42;
     --panel-bg: rgba(255,255,255,0.97);
     --panel-border: rgba(15,23,42,0.10);
     --input-bg: rgba(15,23,42,0.04);
-    --muted: rgba(15,23,42,0.45);
-    --subtle: rgba(15,23,42,0.25);
+    --muted: rgba(15,23,42,0.70);
+    --subtle: rgba(15,23,42,0.65);
     --scrollbar-thumb: rgba(15,23,42,0.18);
   }
 }
 
 /* ── Light-mode text overrides ──────────────────────────── */
-/* Panels that rely on text-white will automatically adapt   */
+/* Semantic text colors follow the selected appearance. */
 .light .panel-text         { color: rgb(15 23 42 / 0.92); }
-.light .panel-text-muted   { color: rgb(15 23 42 / 0.50); }
-.light .panel-text-subtle  { color: rgb(15 23 42 / 0.35); }
+.light .panel-text-muted   { color: var(--muted); }
+.light .panel-text-subtle  { color: var(--subtle); }
 
 /* Invert glass panels in light mode */
 .light .glass-panel {
@@ -59,16 +63,16 @@
   }
 
   .glass {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10;
+    @apply bg-foreground/5 backdrop-blur-xl border border-border/10;
   }
   .glass-strong {
-    @apply bg-white/10 backdrop-blur-2xl border border-white/15;
+    @apply bg-foreground/10 backdrop-blur-2xl border border-border/15;
   }
   .glass-card {
     @apply glass rounded-2xl shadow-glass;
   }
   .glass-card-hover {
-    @apply glass-card transition-all duration-300 hover:bg-white/[0.08] hover:border-white/20 hover:shadow-glass-hover hover:-translate-y-0.5;
+    @apply glass-card transition-all duration-300 hover:bg-foreground/[0.08] hover:border-border/20 hover:shadow-glass-hover hover:-translate-y-0.5;
   }
 
   /* Micro-label — tradewise style */
@@ -114,12 +118,12 @@
 
   /* Buttons */
   .btn-primary {
-    @apply bg-primary hover:bg-primary-glow text-white font-semibold px-6 py-2.5 rounded-xl
+    @apply bg-primary hover:bg-primary-glow text-on-accent font-semibold px-6 py-2.5 rounded-xl
            transition-all duration-200 shadow-glow-blue hover:shadow-glow-blue active:scale-95;
   }
   .btn-ghost {
-    @apply bg-white/5 hover:bg-white/10 text-white/80 hover:text-white font-medium px-4 py-2 rounded-xl
-           border border-white/10 hover:border-white/20 transition-all duration-200 active:scale-95;
+    @apply bg-foreground/5 hover:bg-foreground/10 text-foreground/80 hover:text-foreground font-medium px-4 py-2 rounded-xl
+           border border-border/10 hover:border-border/20 transition-all duration-200 active:scale-95;
   }
 
   /* Severity badge */
@@ -171,7 +175,7 @@
 }
 
 /* ── Mapbox overrides ───────────────────────────────────── */
-.mapboxgl-ctrl-logo, .mapboxgl-ctrl-attrib { display: none !important; }
+/* Keep Mapbox and source attribution visible; mobile placement is in mobile.css. */
 .mapboxgl-popup-content {
   background: var(--panel-bg) !important;
   backdrop-filter: blur(20px);
@@ -199,3 +203,22 @@
 }
 .toast-in  { animation: toast-in  0.3s ease-out; }
 .toast-out { animation: toast-out 0.2s ease-in; }
+
+/* Native controls, portals and map popups inherit the selected appearance. */
+html { color-scheme: dark; }
+html.light { color-scheme: light; }
+body { color: rgb(var(--fg)); }
+select option { background: rgb(var(--surface)); color: rgb(var(--fg)); }
+.mapboxgl-ctrl-group, .mapboxgl-ctrl-attrib {
+  background: rgb(var(--surface)) !important;
+  color: rgb(var(--fg)) !important;
+}
+.mapboxgl-ctrl-attrib a { color: rgb(var(--fg) / .8) !important; }
+.mapboxgl-ctrl-group button + button { border-top-color: var(--panel-border); }
+.dark .mapboxgl-ctrl-icon, .dark .mapboxgl-ctrl-attrib-button { filter: invert(1); }
+.mapboxgl-ctrl-group button:hover { background-color: rgb(var(--fg) / .1); }
+.light :is(.text-red-300, .text-red-400, .text-rose-400) { color: #b91c1c; }
+.light :is(.text-amber-300, .text-amber-400, .text-yellow-400, .text-orange-400) { color: #92400e; }
+.light :is(.text-emerald-300, .text-emerald-400, .text-green-400) { color: #047857; }
+.light :is(.text-blue-300, .text-blue-400, .text-cyan-300, .text-cyan-400) { color: #075985; }
+.light :is(.text-purple-300, .text-purple-400, .text-violet-400, .text-indigo-400) { color: #6d28d9; }

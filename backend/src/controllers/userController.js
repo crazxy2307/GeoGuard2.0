@@ -3,7 +3,8 @@ const User = require('../models/user');
 const Incident = require('../models/incident');
 const SosAlert = require('../models/sosAlert');
 const { cacheGet, cacheSet, cacheDel } = require('../config/redis');
-const sendSosSms = require('../send_sms/sms');
+const { coordinates, uuid, fingerprint } = require('../domain/safety');
+const { dispatchPendingSos } = require('../services/emergencyDispatch');
 
 const SHARE_TTL = 1800; // 30 minutes
 
@@ -14,7 +15,9 @@ const getProfile = async (req, res) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const incidentCount = await Incident.countDocuments({ userId: user._id, isActive: true });
-    res.json({ user: { ...user.toJSON(), incidentCount } });
+    const ownProfile = req.user && String(req.user._id) === String(user._id);
+    const profile = ownProfile ? user.toJSON() : { id: String(user._id), name: user.name, avatarUrl: user.avatarUrl, trustScore: user.trustScore, points: user.points, badges: user.badges };
+    res.json({ user: { ...profile, incidentCount } });
   } catch (err) {
     res.status(500).json({ error: 'Failed to get profile' });
   }
@@ -37,7 +40,7 @@ const updateProfile = async (req, res) => {
 const updateLocation = async (req, res) => {
   try {
     const { lng, lat } = req.body;
-    if (!lng || !lat) return res.status(400).json({ error: 'lng and lat required' });
+    if (!coordinates(lat, lng)) return res.status(400).json({ error: 'Valid lng and lat required' });
 
     await User.findByIdAndUpdate(req.user._id, {
       lastLocation: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] },
@@ -73,52 +76,54 @@ const getAllUsers = async (req, res) => {
 };
 
 const sosAlert = async (req, res) => {
+  const { message, emergency_contacts = [] } = req.body;
+  const lng = req.body.lng ?? req.body.longitude, lat = req.body.lat ?? req.body.latitude;
+  const clientRequestId = req.body.clientRequestId || crypto.randomUUID();
+  const requestFingerprint = fingerprint({ lng, lat, emergency_contacts, voiceConsent: req.body.voiceConsent === true });
   try {
-    let { lng, lat, longitude, latitude, message, name } = req.body;
-    
-    // Support alternative field names
-    if (!lng && longitude) lng = longitude;
-    if (!lat && latitude) lat = latitude;
-    
-    if (!lng || !lat) return res.status(400).json({ error: 'Location required' });
-
-    const alert = await SosAlert.create({
-      userId: req.user._id,
-      location: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] },
-      message: message || null,
-    });
-
-    req.io?.emit('sos_alert', {
-      id: alert._id,
-      userId: req.user._id,
-      userName: name || req.user.name,
-      lng: parseFloat(lng),
-      lat: parseFloat(lat),
-      message,
-      createdAt: alert.createdAt,
-    });
-
-    // Fire SMS to emergency contacts (non-blocking)
-    const { username, emergency_contacts } = req.body;
-    if (emergency_contacts && emergency_contacts.length > 0) {
-      sendSosSms({
-        username: username || name || req.user.name,
-        latitude: parseFloat(lat),
-        longitude: parseFloat(lng),
-        emergency_contacts,
-      }).catch(err => console.error('SOS SMS dispatch error:', err));
+    if (!uuid(clientRequestId) || !coordinates(lat, lng)) return res.status(400).json({ error: 'Valid request ID and location required.' });
+    const existing = await SosAlert.findOne({ userId: req.user._id, clientRequestId });
+    if (existing) {
+      if (existing.requestFingerprint !== requestFingerprint) return res.status(409).json({ error: 'Request ID already used for different emergency details.' });
+      return res.json({ alert: existing, duplicate: true, message: 'Request already recorded. Check its dispatch status; delivery is not implied.' });
     }
-
-    res.status(201).json({ alert });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to send SOS' });
+    const requestedAt = req.body.requestedAt ? Date.parse(req.body.requestedAt) : Date.now();
+    if (!Number.isFinite(requestedAt) || requestedAt < Date.now() - 120000 || requestedAt > Date.now() + 30000) return res.status(422).json({ error: 'Emergency request expired. Reconfirm now; old requests are never silently dispatched.' });
+    if (!Array.isArray(emergency_contacts) || emergency_contacts.length > 5 || emergency_contacts.some(phone => !/^\+[1-9]\d{7,14}$/.test(phone))) return res.status(400).json({ error: 'Use up to five trusted contacts in international +country-code format.' });
+    const timestamp = Number(req.body.locationTimestamp || Date.now());
+    if (!Number.isFinite(timestamp) || timestamp > Date.now() + 30000) return res.status(400).json({ error: 'Invalid location timestamp.' });
+    if (req.body.locationAccuracy != null && (!Number.isFinite(Number(req.body.locationAccuracy)) || Number(req.body.locationAccuracy) < 0)) return res.status(400).json({ error: 'Invalid location accuracy.' });
+    const contacts = req.body.consent === true ? [...new Set(emergency_contacts)] : [];
+    const alert = await SosAlert.create({
+      userId: req.user._id, clientRequestId, requestFingerprint, requesterName: req.user.name,
+      location: { type: 'Point', coordinates: [Number(lng), Number(lat)] }, message: String(message || '').slice(0, 1000),
+      contacts, voiceConsent: req.body.voiceConsent === true, locationTimestamp: new Date(timestamp), locationAccuracy: req.body.locationAccuracy,
+      expiresAt: new Date(requestedAt + 120000), dispatchState: contacts.length ? 'pending' : 'not_configured',
+    });
+    const response = alert.toObject(); delete response.contacts; delete response.requestFingerprint;
+    res.status(201).json({ alert: response, message: 'Server acknowledged the request. Notification delivery is not confirmed.' });
+    dispatchPendingSos(SosAlert).catch(() => {});
+  } catch (error) {
+    if (error.code === 11000) {
+      const existing = await SosAlert.findOne({ userId: req.user._id, clientRequestId });
+      if (existing && existing.requestFingerprint === requestFingerprint) return res.json({ alert: existing, duplicate: true });
+      return res.status(409).json({ error: 'Conflicting emergency request ID.' });
+    }
+    res.status(500).json({ error: 'No emergency acknowledgment available. Call a trusted contact directly.' });
   }
+};
+const getSos = async (req, res) => {
+  try {
+    const alert = await SosAlert.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!alert) return res.status(404).json({ error: 'Emergency request not found.' });
+    res.set('Cache-Control', 'no-store').json({ alert });
+  } catch { res.status(400).json({ error: 'Invalid emergency request.' }); }
 };
 
 const createShareSession = async (req, res) => {
   try {
     const { lat, lng, message } = req.body;
-    if (!lat || !lng) return res.status(400).json({ error: 'lat and lng required' });
+    if (!coordinates(lat, lng)) return res.status(400).json({ error: 'Valid lat and lng required' });
 
     const token = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + SHARE_TTL * 1000).toISOString();
@@ -154,7 +159,7 @@ const getShareSession = async (req, res) => {
 const updateSharePosition = async (req, res) => {
   try {
     const { lat, lng } = req.body;
-    if (!lat || !lng) return res.status(400).json({ error: 'lat and lng required' });
+    if (!coordinates(lat, lng)) return res.status(400).json({ error: 'Valid lat and lng required' });
 
     const session = await cacheGet(`share:${req.params.token}`);
     if (!session) return res.status(404).json({ error: 'Share session not found or expired' });
@@ -195,6 +200,6 @@ const stopShareSession = async (req, res) => {
 };
 
 module.exports = {
-  getProfile, updateProfile, updateLocation, getLeaderboard, getAllUsers, sosAlert,
+  getProfile, updateProfile, updateLocation, getLeaderboard, getAllUsers, sosAlert, getSos,
   createShareSession, getShareSession, updateSharePosition, stopShareSession,
 };

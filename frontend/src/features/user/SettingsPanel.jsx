@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import AppDrawer from '../../components/ui/AppDrawer';
+import { cloneElement, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  X, Sun, Moon, Map, Eye, EyeOff, Radio, Bell, BellOff,
-  Shield, Sliders, MapPin, Layers, Flame, ChevronDown, ChevronUp,
-  Volume2, VolumeX, Navigation, Info, ExternalLink, Zap
-} from 'lucide-react';
+import { Sun, Moon, Map, Eye, EyeOff, Bell, Shield, Sliders, MapPin, Layers, Flame, ChevronDown, ChevronUp, Volume2, VolumeX, Navigation, Info, ExternalLink, Zap } from "lucide-react";
 import useAppStore from '../../store/useAppStore';
 
 /* ── tiny reusable toggle ─────────────────────────────────── */
-function Toggle({ enabled, onChange, accentClass = 'bg-primary' }) {
+function Toggle({ enabled, onChange, label, accentClass = 'bg-primary' }) {
   return (
     <button
+      role="switch"
+      aria-checked={enabled}
+      aria-label={label}
       onClick={() => onChange(!enabled)}
-      className={`relative w-11 h-6 rounded-full transition-colors duration-300 focus:outline-none
-        ${enabled ? accentClass : 'bg-white/10'}`}
+      className="relative w-11 h-11 flex items-center focus:outline-none"
     >
-      <motion.div
+      <span aria-hidden="true" className={`absolute left-0 right-0 h-6 rounded-full transition-colors ${enabled ? accentClass : 'bg-foreground/10'}`} />
+      <motion.span
+        aria-hidden="true"
         layout
         transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-        className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md
-          ${enabled ? 'left-[22px]' : 'left-0.5'}`}
+        className={`absolute top-3 w-5 h-5 rounded-full bg-white shadow-md ${enabled ? 'left-[22px]' : 'left-0.5'}`}
       />
     </button>
   );
@@ -31,16 +31,16 @@ function RangeSlider({ value, min, max, step, onChange, unit, accentColor = '#3B
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-white/50 text-xs">
+        <span className="text-foreground/65 text-xs">
           {min} {unit}
         </span>
         <span
           className="text-xs font-bold px-2 py-0.5 rounded-full"
-          style={{ background: `${accentColor}22`, color: accentColor }}
+          style={{ background: `${accentColor}22`, color: 'rgb(var(--fg))' }}
         >
           {value} {unit}
         </span>
-        <span className="text-white/50 text-xs">
+        <span className="text-foreground/65 text-xs">
           {max} {unit}
         </span>
       </div>
@@ -53,7 +53,7 @@ function RangeSlider({ value, min, max, step, onChange, unit, accentColor = '#3B
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
         style={{
-          background: `linear-gradient(to right, ${accentColor} 0%, ${accentColor} ${pct}%, rgba(255,255,255,0.1) ${pct}%, rgba(255,255,255,0.1) 100%)`,
+          background: `linear-gradient(to right, ${accentColor} 0%, ${accentColor} ${pct}%, rgb(var(--fg) / .1) ${pct}%, rgb(var(--fg) / .1) 100%)`,
         }}
       />
     </div>
@@ -61,25 +61,24 @@ function RangeSlider({ value, min, max, step, onChange, unit, accentColor = '#3B
 }
 
 /* ── collapsible section ──────────────────────────────────── */
-function Section({ title, icon: Icon, iconColor, children, defaultOpen = true }) {
+function Section({ title, icon: Icon, children, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl overflow-hidden">
+    <div className="bg-foreground/[0.03] border border-border/[0.06] rounded-2xl overflow-hidden">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center gap-3 p-4 hover:bg-white/[0.03] transition-colors"
+        className="w-full flex items-center gap-3 p-4 hover:bg-foreground/[0.03] transition-colors"
       >
         <div
-          className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-          style={{ background: `${iconColor}18`, border: `1px solid ${iconColor}30` }}
+          className="flex items-center justify-center flex-shrink-0 text-foreground/65"
         >
-          <Icon className="w-4 h-4" style={{ color: iconColor }} />
+          <Icon className="w-4 h-4" />
         </div>
-        <span className="text-white text-sm font-semibold flex-1 text-left">{title}</span>
+        <span className="text-foreground text-sm font-semibold flex-1 text-left">{title}</span>
         {open ? (
-          <ChevronUp className="w-4 h-4 text-white/30" />
+          <ChevronUp className="w-4 h-4 text-foreground/65" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-white/30" />
+          <ChevronDown className="w-4 h-4 text-foreground/65" />
         )}
       </button>
 
@@ -104,12 +103,12 @@ function Section({ title, icon: Icon, iconColor, children, defaultOpen = true })
 function SettingRow({ icon: Icon, label, description, children }) {
   return (
     <div className="flex items-center gap-3">
-      {Icon && <Icon className="w-4 h-4 text-white/40 flex-shrink-0" />}
+      {Icon && <Icon className="w-4 h-4 text-foreground/65 flex-shrink-0" />}
       <div className="flex-1 min-w-0">
-        <p className="text-white/90 text-xs font-medium">{label}</p>
-        {description && <p className="text-white/40 text-[10px] mt-0.5">{description}</p>}
+        <p className="text-foreground/90 text-xs font-medium">{label}</p>
+        {description && <p className="text-foreground/65 text-[10px] mt-0.5">{description}</p>}
       </div>
-      <div className="flex-shrink-0">{children}</div>
+      <div className="flex-shrink-0">{children && typeof children.type === 'function' ? cloneElement(children, { label }) : children}</div>
     </div>
   );
 }
@@ -117,7 +116,7 @@ function SettingRow({ icon: Icon, label, description, children }) {
 /* ═══════════════════════════════════════════════════════════ */
 export default function SettingsPanel({ open, onClose }) {
   const {
-    theme, toggleTheme,
+    theme, setTheme,
     showHeatmap, toggleHeatmap,
     showSatellite, toggleSatellite,
     showSafeZones, toggleSafeZones,
@@ -135,44 +134,20 @@ export default function SettingsPanel({ open, onClose }) {
   const isDark = theme === 'dark';
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          {/* backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
-          />
-
-          {/* panel */}
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-            className="fixed right-0 top-0 bottom-0 w-80 z-50 bg-surface/98 backdrop-blur-2xl border-l border-white/10 shadow-card flex flex-col"
-          >
+    <AppDrawer open={open} onClose={onClose} label="settings">
             {/* ── header ─────────────────────────────────── */}
-            <div className="p-5 border-b border-white/8 flex-shrink-0">
+            <div className="p-5 border-b border-border/8 flex-shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-primary/15 border border-primary/25 flex items-center justify-center">
+                  <div className="flex items-center justify-center text-foreground/70">
                     <Sliders className="w-4.5 h-4.5 text-primary" />
                   </div>
                   <div>
-                    <h2 className="text-white font-bold text-base">Settings</h2>
-                    <p className="text-white/40 text-[10px]">Customize your experience</p>
+                    <h2 className="text-foreground font-bold text-base">Settings</h2>
+                    <p className="text-foreground/65 text-[10px]">Customize your experience</p>
                   </div>
                 </div>
-                <button
-                  onClick={onClose}
-                  className="text-white/40 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/5"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+
               </div>
             </div>
 
@@ -184,11 +159,12 @@ export default function SettingsPanel({ open, onClose }) {
                 <SettingRow
                   icon={isDark ? Moon : Sun}
                   label="Dark Mode"
-                  description="Toggle between dark and light themes"
+                  description="App and street map appearance"
                 >
                   <Toggle
                     enabled={isDark}
-                    onChange={toggleTheme}
+                    label="Dark mode"
+                    onChange={enabled => setTheme(enabled ? 'dark' : 'light')}
                     accentClass="bg-indigo-500"
                   />
                 </SettingRow>
@@ -196,22 +172,24 @@ export default function SettingsPanel({ open, onClose }) {
                 {/* theme preview strip */}
                 <div className="flex gap-2 mt-1">
                   <button
-                    onClick={() => { if (!isDark) toggleTheme(); }}
+                    aria-pressed={isDark}
+                    onClick={() => setTheme('dark')}
                     className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all border
                       ${isDark
-                        ? 'bg-white/10 border-white/20 text-white'
-                        : 'bg-white/[0.03] border-white/[0.06] text-white/40 hover:border-white/15'
+                        ? 'bg-foreground/10 border-border/20 text-foreground'
+                        : 'bg-foreground/[0.03] border-border/[0.06] text-foreground/65 hover:border-border/15'
                       }`}
                   >
                     <Moon className="w-3.5 h-3.5 mx-auto mb-1" />
                     Dark
                   </button>
                   <button
-                    onClick={() => { if (isDark) toggleTheme(); }}
+                    aria-pressed={!isDark}
+                    onClick={() => setTheme('light')}
                     className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all border
                       ${!isDark
-                        ? 'bg-white/10 border-white/20 text-white'
-                        : 'bg-white/[0.03] border-white/[0.06] text-white/40 hover:border-white/15'
+                        ? 'bg-foreground/10 border-border/20 text-foreground'
+                        : 'bg-foreground/[0.03] border-border/[0.06] text-foreground/65 hover:border-border/15'
                       }`}
                   >
                     <Sun className="w-3.5 h-3.5 mx-auto mb-1" />
@@ -285,7 +263,7 @@ export default function SettingsPanel({ open, onClose }) {
 
               {/* ─ alert radius ────────────────────────────── */}
               <Section title="Alert Radius" icon={MapPin} iconColor="#EF4444" defaultOpen={true}>
-                <p className="text-white/50 text-[10px]">
+                <p className="text-foreground/65 text-[10px]">
                   Set how far from your location you want to receive incident alerts.
                 </p>
                 <RangeSlider
@@ -362,23 +340,23 @@ export default function SettingsPanel({ open, onClose }) {
                       </svg>
                     </div>
                     <div>
-                      <p className="text-white font-bold text-sm">GeoGuard 2.0</p>
-                      <p className="text-white/40 text-[10px]">Community Safety Platform</p>
+                      <p className="text-foreground font-bold text-sm">GeoGuard 2.0</p>
+                      <p className="text-foreground/65 text-[10px]">Community Safety Platform</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-white/[0.04] rounded-xl p-2.5 text-center">
-                      <p className="text-white/90 text-xs font-bold">v2.0.0</p>
-                      <p className="text-white/40 text-[9px]">Version</p>
+                    <div className="bg-foreground/[0.04] rounded-xl p-2.5 text-center">
+                      <p className="text-foreground/90 text-xs font-bold">v2.0.0</p>
+                      <p className="text-foreground/65 text-[9px]">Version</p>
                     </div>
-                    <div className="bg-white/[0.04] rounded-xl p-2.5 text-center">
-                      <p className="text-white/90 text-xs font-bold">2026</p>
-                      <p className="text-white/40 text-[9px]">Release</p>
+                    <div className="bg-foreground/[0.04] rounded-xl p-2.5 text-center">
+                      <p className="text-foreground/90 text-xs font-bold">2026</p>
+                      <p className="text-foreground/65 text-[9px]">Release</p>
                     </div>
                   </div>
 
-                  <p className="text-white/40 text-[10px] leading-relaxed">
+                  <p className="text-foreground/65 text-[10px] leading-relaxed">
                     GeoGuard is a real-time geospatial safety intelligence platform.
                     Report incidents, navigate safely, and protect your community
                     with AI-powered risk analysis.
@@ -388,10 +366,10 @@ export default function SettingsPanel({ open, onClose }) {
                     href="https://github.com/sujal-23-ai/GeoGuard2.0"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 p-2.5 bg-white/[0.04] rounded-xl hover:bg-white/[0.08] transition-colors group"
+                    className="flex items-center gap-2 p-2.5 bg-foreground/[0.04] rounded-xl hover:bg-foreground/[0.08] transition-colors group"
                   >
-                    <ExternalLink className="w-3.5 h-3.5 text-white/40 group-hover:text-white/70 transition-colors" />
-                    <span className="text-white/60 text-xs group-hover:text-white/90 transition-colors">
+                    <ExternalLink className="w-3.5 h-3.5 text-foreground/65 group-hover:text-foreground/70 transition-colors" />
+                    <span className="text-foreground/60 text-xs group-hover:text-foreground/90 transition-colors">
                       View on GitHub
                     </span>
                   </a>
@@ -400,7 +378,7 @@ export default function SettingsPanel({ open, onClose }) {
             </div>
 
             {/* ── footer ─────────────────────────────────── */}
-            <div className="p-4 border-t border-white/8 flex-shrink-0">
+            <div className="p-4 border-t border-border/8 flex-shrink-0">
               <button
                 onClick={onClose}
                 className="w-full py-2.5 bg-primary/10 border border-primary/25 text-primary rounded-xl text-xs font-semibold hover:bg-primary/20 transition-all active:scale-[0.98]"
@@ -408,9 +386,6 @@ export default function SettingsPanel({ open, onClose }) {
                 Done
               </button>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </AppDrawer>
   );
 }

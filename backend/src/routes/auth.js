@@ -9,7 +9,9 @@ router.post('/register', authLimiter, registerValidation, register);
 router.post('/login', authLimiter, loginValidation, login);
 router.get('/me', authenticate, me);
 
-router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'], session: false }));
-router.get('/google/callback', passport.authenticate('google', { session: false, failureRedirect: '/login' }), googleCallback);
+router.post('/oauth/exchange', authLimiter, require('../services/oauthFlow').exchangeOAuth);
+router.use('/google', (req,res,next) => { if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) return res.status(503).json({error:'Google sign-in is not configured.'}); next(); });
+router.get('/google', authLimiter, passport.authenticate('google', { scope: ['profile', 'email'], session: false }));
+router.get('/google/callback', passport.authenticate('google', { session: false }), googleCallback);
 
 module.exports = router;

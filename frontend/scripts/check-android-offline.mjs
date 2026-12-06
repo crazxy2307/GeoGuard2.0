@@ -1,0 +1,47 @@
+import { chromium, expect as baseExpect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
+const expect = baseExpect.configure({timeout:20000});
+let stage='connect';
+const browser=await chromium.connectOverCDP('http://127.0.0.1:9223');
+const page=browser.contexts().flatMap(context=>context.pages()).find(page=>page.url().startsWith('http://localhost:4175/'));
+if(!page)throw new Error('Dedicated phone test preview not open.');
+const file=new URL('../../docs/android-evidence/checks.json',import.meta.url),results=JSON.parse(await readFile(file,'utf8'));
+const adb=process.env.ADB_PATH||'adb';let reversed=true;
+try {
+ delete results.offlineError;
+ stage='initial online reload'; await page.reload();
+ await expect(page.getByRole('button',{name:'Offline & safety',exact:true})).toBeVisible();
+ await fetch('http://127.0.0.1:5078/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reset:true})});
+ await page.getByRole('button',{name:'Offline & safety',exact:true}).click();
+ await page.getByRole('button',{name:'Download region',exact:true}).click();
+ await expect(page.getByText('Safety pack downloaded.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Close',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ stage='remove forward'; execFileSync(adb,['reverse','--remove','tcp:4175']);reversed=false;
+ stage='offline reload'; await page.reload();await expect(page.getByRole('button',{name:'Offline & safety',exact:true})).toBeVisible();
+ results.checks.push({name:'phone reloads cached application after USB preview forwarding removed',pass:true});
+ await page.getByRole('button',{name:'Report incident',exact:true}).click();
+ await page.getByRole('button',{name:/Hazard/}).click();
+ await page.getByLabel('Report title').fill('USB offline report test');
+ await page.getByLabel('Report description').fill('Synthetic fixture report for USB recovery verification.');
+ await page.getByRole('button',{name:'Next',exact:true}).click();
+ await page.getByRole('button',{name:'Submit Report',exact:true}).click();
+ await expect(page.getByText('Report saved on this device',{exact:true})).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'Offline & safety',exact:true}).click();
+ await page.getByRole('button',{name:'Reports',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'USB offline report test'})).toBeVisible();
+ const before=await(await fetch('http://127.0.0.1:5078/control')).json();expect(before.submissions).toBe(0);
+ results.checks.push({name:'phone report and safety pack survive unavailable backend and reload',pass:true});
+ await page.screenshot({path:new URL('../../docs/android-evidence/offline-report.png',import.meta.url).pathname});
+ execFileSync(adb,['reverse','tcp:4175','tcp:4175']);reversed=true;
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(page.getByText('submitted ·',{exact:false})).toBeVisible({timeout:30000});
+ const after=await(await fetch('http://127.0.0.1:5078/control')).json();expect(after.submissions).toBe(1);
+ results.checks.push({name:'restored USB preview submits queued report exactly once to synthetic server',pass:true});
+ await page.screenshot({path:new URL('../../docs/android-evidence/submitted-report.png',import.meta.url).pathname});
+} catch(error){results.offlineError=`${stage}: ${error.message}`;process.exitCode=1;}finally{
+ if(!reversed)execFileSync(adb,['reverse','tcp:4175','tcp:4175']);
+ await writeFile(file,JSON.stringify(results,null,2)+'\n');await browser.close();
+}
+console.log(JSON.stringify(results));

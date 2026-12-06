@@ -13,11 +13,11 @@ function ControlButton({ icon: Icon, label, active, onClick, className, isSatell
       title={label}
       className={cn(
         'w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-200',
-        isSatellite 
-          ? 'bg-black/50 backdrop-blur-md border border-white/20 shadow-[0_0_10px_rgba(0,0,0,0.5)] hover:bg-black/70 hover:border-white/40 text-white'
-          : 'bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20',
+        isSatellite
+          ? 'bg-black/50 backdrop-blur-md border border-border/20 shadow-[0_0_10px_rgba(0,0,0,0.5)] hover:bg-black/70 hover:border-border/40 text-foreground'
+          : 'bg-foreground/5 border border-border/10 hover:bg-foreground/10 hover:border-border/20',
         active && 'bg-primary/20 border-primary/50 text-primary shadow-glow-blue',
-        !active && !isSatellite && 'text-white/70 hover:text-white',
+        !active && !isSatellite && 'text-foreground/70 hover:text-foreground',
         className
       )}
     >
@@ -31,7 +31,7 @@ export default function MapControls() {
   const { locate, loading } = useGeolocation();
 
   return (
-    <div className="absolute left-4 bottom-24 z-20 flex flex-col gap-2 pointer-events-auto">
+    <div className="map-controls absolute left-4 bottom-24 z-20 flex flex-col gap-2 pointer-events-auto">
       <ControlButton
         icon={Plus}
         label="Report Incident"
@@ -44,7 +44,7 @@ export default function MapControls() {
         label="Smart Routing"
         active={routingPanelOpen}
         onClick={() => setRoutingPanelOpen(!routingPanelOpen)}
-        className={routingPanelOpen ? '' : 'text-white/70'}
+        className={routingPanelOpen ? '' : 'text-foreground/70'}
         isSatellite={showSatellite}
       />
       <ControlButton icon={Flame} label="Toggle Heatmap" active={showHeatmap} onClick={toggleHeatmap} isSatellite={showSatellite} />

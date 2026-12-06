@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-05",
+  "note": "Read-only inspection of configured database indexes after normal local app startup. No documents inserted/deleted by this inspection.",
+  "models": [
+    {
+      "model": "Incident",
+      "indexCount": 10,
+      "requiredCount": 9,
+      "missing": []
+    },
+    {
+      "model": "SosAlert",
+      "indexCount": 4,
+      "requiredCount": 3,
+      "missing": []
+    },
+    {
+      "model": "Journey",
+      "indexCount": 5,
+      "requiredCount": 4,
+      "missing": []
+    },
+    {
+      "model": "PushSubscription",
+      "indexCount": 4,
+      "requiredCount": 3,
+      "missing": []
+    },
+    {
+      "model": "NotificationReceipt",
+      "indexCount": 3,
+      "requiredCount": 2,
+      "missing": []
+    },
+    {
+      "model": "SyncSnapshot",
+      "indexCount": 2,
+      "requiredCount": 1,
+      "missing": []
+    },
+    {
+      "model": "RegionRevision",
+      "indexCount": 2,
+      "requiredCount": 1,
+      "missing": []
+    },
+    {
+      "model": "MediaUpload",
+      "indexCount": 4,
+      "requiredCount": 3,
+      "missing": []
+    },
+    {
+      "model": "MediaChunk",
+      "indexCount": 3,
+      "requiredCount": 2,
+      "missing": []
+    },
+    {
+      "model": "MediaUploadQuota",
+      "indexCount": 2,
+      "requiredCount": 1,
+      "missing": []
+    },
+    {
+      "model": "ReportSyncGrant",
+      "indexCount": 4,
+      "requiredCount": 3,
+      "missing": []
+    }
+  ]
+}

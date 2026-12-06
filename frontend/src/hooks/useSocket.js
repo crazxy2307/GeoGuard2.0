@@ -4,35 +4,34 @@ import useAppStore from '../store/useAppStore';
 import useSoundAlerts from './useSoundAlerts';
 
 export const useSocket = () => {
-  const { userLocation, isAuthenticated, addNotification, addLiveIncident, updateLiveIncident,
+  const { userLocation, isAuthenticated, addNotification,
     setSocketConnected, setConnectedUsers, liveMode, selectedIncident, user,
     addIncidentComment, updateIncidentComment, removeIncidentComment } = useAppStore();
-  const { playNewIncident, playHighRisk, playSosAlert, playDangerZone } = useSoundAlerts();
+  const { playSosAlert } = useSoundAlerts();
+  const radius = useAppStore(s => s.filters.radius);
 
   // Initial socket setup + event wiring
   useEffect(() => {
     const socket = initSocket();
 
-    socket.on('connect',    () => setSocketConnected(true));
+    socket.on('connect', () => {
+      setSocketConnected(true);
+      const state = useAppStore.getState();
+      if (state.userLocation) joinArea(state.userLocation.lng, state.userLocation.lat, state.filters.radius);
+      const id = state.selectedIncident?.id || state.selectedIncident?._id;
+      if (id) joinIncident(id);
+      window.dispatchEvent(new Event('geoguard:sync'));
+    });
     socket.on('disconnect', () => setSocketConnected(false));
     socket.on('user_count', (n) => setConnectedUsers(n));
 
-    socket.on('new_incident', (incident) => {
-      addLiveIncident(incident);
-      if (incident.severity >= 4) {
-        playHighRisk();
-        addNotification({
-          type: 'incident',
-          title: `High-Risk: ${incident.title}`,
-          message: `Severity ${incident.severity} — ${incident.city || 'Unknown'}`,
-        });
-      } else {
-        playNewIncident();
-      }
+    socket.on('new_incident', () => {
+      window.dispatchEvent(new Event('geoguard:sync'));
     });
+    socket.on('regional_incidents_changed', () => window.dispatchEvent(new Event('geoguard:sync')));
 
     socket.on('update_incident', (update) => {
-      updateLiveIncident(update);
+      window.dispatchEvent(new Event('geoguard:sync'));
 
       if (update.isFake && update.authorId) {
         // Read user lazily since the hook deps might not include it
@@ -40,14 +39,14 @@ export const useSocket = () => {
         if (user && (user.id === update.authorId || user._id === update.authorId)) {
           addNotification({
             type: 'error',
-            title: '🚨 Fraudulent Post Detected',
-            message: 'Your recent incident report was flagged as a fake by our AI moderation system. It has been removed and your trust score was penalized.',
+            title: 'Report review updated',
+            message: 'Your report was marked inaccurate. Open your reports to review its current status.',
           });
         } else {
           addNotification({
             type: 'info',
-            title: '🛡️ Map Protected',
-            message: 'Our AI moderation system just detected and removed a fake incident report from the map.',
+            title: 'Incident status updated',
+            message: 'A report was marked inaccurate. Refreshing current incident information.',
           });
         }
       }
@@ -59,15 +58,6 @@ export const useSocket = () => {
         type: 'sos',
         title: '🚨 SOS Alert Nearby',
         message: 'A community member needs emergency help.',
-      });
-    });
-
-    socket.on('danger_zone_alert', (data) => {
-      playDangerZone();
-      addNotification({
-        type: 'danger_zone',
-        title: `⚠️ Danger Zone — ${data.distanceM}m away`,
-        message: data.message || data.title,
       });
     });
 
@@ -105,6 +95,7 @@ export const useSocket = () => {
       socket.off('disconnect');
       socket.off('user_count');
       socket.off('new_incident');
+      socket.off('regional_incidents_changed');
       socket.off('update_incident');
       socket.off('sos_alert');
       socket.off('danger_zone_alert');
@@ -114,19 +105,19 @@ export const useSocket = () => {
       socket.off('comment:flagged');
       socket.off('comment:notification');
     };
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, user, setSocketConnected, setConnectedUsers, addNotification, addIncidentComment, updateIncidentComment, removeIncidentComment, playSosAlert]);
 
   // Join area room when location changes + send location for danger alerts
   useEffect(() => {
     if (!userLocation) return;
-    joinArea(userLocation.lng, userLocation.lat);
+    joinArea(userLocation.lng, userLocation.lat, radius);
     
     // Send location to backend for danger zone checks
     const socket = getSocket();
-    if (socket) {
+    if (socket && useAppStore.getState().journeyActive) {
       socket.emit('update_location', { lng: userLocation.lng, lat: userLocation.lat });
     }
-  }, [userLocation]);
+  }, [userLocation, radius]);
 
   // Live mode: opt in/out of high-frequency updates
   useEffect(() => {

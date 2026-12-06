@@ -402,7 +402,7 @@ function GlobeScene({ data, showArcs, highRiskOnly }) {
     [data, highRiskOnly],
   );
 
-  const handleHover = useCallback((d, e) => {
+  const handleHover = useCallback((d) => {
     setHovered(d);
     setHoveredPos(latLngToVec3(d.lat, d.lng, 1.08));
   }, []);

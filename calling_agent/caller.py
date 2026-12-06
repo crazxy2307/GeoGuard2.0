@@ -43,11 +43,11 @@ def initiate_emergency_call(username, phone_number, lat, long):
         "interruption_threshold": 200,
         "max_duration": 5,
         "temperature": 0.5,
-        "record": True
+        "record": False
     }
 
-    print(f"Initiating emergency call to {phone_number}...")
-    response = requests.post(url, json=payload, headers=HEADERS)
+    print("Initiating consented voice request")
+    response = requests.post(url, json=payload, headers=HEADERS, timeout=12)
 
     if response.status_code == 200:
         call_id = response.json().get("call_id")
@@ -55,7 +55,7 @@ def initiate_emergency_call(username, phone_number, lat, long):
         return call_id
     else:
         print(f"❌ Failed to initiate call. Status Code: {response.status_code}")
-        print(f"Response: {response.text}")
+
         return None
 
 
@@ -70,7 +70,7 @@ def poll_and_get_results(call_id, max_attempts=30):
     print("Waiting for the call to finish...")
 
     while attempts < max_attempts:
-        response = requests.get(url, headers=HEADERS)
+        response = requests.get(url, headers=HEADERS, timeout=12)
 
         if response.status_code == 200:
             call_data = response.json()

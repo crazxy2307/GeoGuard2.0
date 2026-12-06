@@ -1,49 +1,36 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+"""Optional server-to-server voice dispatch. Never exposed directly to the PWA."""
+import hmac
+import os
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
 from typing import List
-import uvicorn
-import json
-
-from caller import process_citizen_feedback
+from starlette.concurrency import run_in_threadpool
+from caller import initiate_emergency_call
 
 app = FastAPI()
 
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"], 
-    allow_headers=["*"], 
-)
-
 class SOSRequest(BaseModel):
-    username: str
-    latitude: float
-    longitude: float
-    emergency_contacts: List[str] = Field(..., min_length=1)
+    username: str = Field(max_length=80)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    emergency_contacts: List[str] = Field(min_length=1, max_length=5)
 
-@app.get("/")
+@app.get('/')
 def read_root():
-    return {"message": "GeoGuard Calling Agent is running."}
+    return {'message': 'GeoGuard optional voice service'}
 
-@app.post("/api/v1/sos_call")
-async def handle_sos_call(request: SOSRequest):
-    """
-    Receives SOS data, calls the first emergency contact, and returns the call status.
-    """
-    try:
-        input_data = request.dict()
-        result = process_citizen_feedback(input_data)
-        
-        if "error" in result:
-            raise HTTPException(status_code=400, detail=result["error"])
-            
-        return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
-
-
-if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+@app.post('/api/v1/sos_call', status_code=202)
+async def handle_sos_call(request: SOSRequest, x_service_key: str = Header(default='')):
+    secret = os.getenv('CALLING_AGENT_SECRET', '')
+    if not secret or not hmac.compare_digest(secret, x_service_key):
+        raise HTTPException(status_code=403, detail='Server authentication required')
+    if os.getenv('VOICE_DISPATCH_ENABLED') != 'true' or not os.getenv('BLAND_API_KEY'):
+        raise HTTPException(status_code=503, detail='Voice dispatch is disabled or not configured')
+    import re
+    phone = request.emergency_contacts[0]
+    if not re.fullmatch(r'\+[1-9]\d{7,14}', phone):
+        raise HTTPException(status_code=400, detail='Use an international contact number')
+    call_id = await run_in_threadpool(initiate_emergency_call, request.username, phone, request.latitude, request.longitude)
+    if not call_id:
+        raise HTTPException(status_code=502, detail='Voice provider did not acknowledge the request')
+    return {'status': 'accepted', 'call_id': call_id, 'delivery_confirmed': False}

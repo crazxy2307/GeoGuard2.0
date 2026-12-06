@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-06",
+  "conditions": "Fresh desktop Chromium profile, configured local preview, real Mapbox street tiles. No location permission, login, incident creation or provider dispatch.",
+  "checks": [
+    {
+      "name": "real light street map and no horizontal overflow at 1440px",
+      "pass": true
+    },
+    {
+      "name": "real light street map and no horizontal overflow at 768px",
+      "pass": true
+    },
+    {
+      "name": "real light street map and no horizontal overflow at 390px",
+      "pass": true
+    },
+    {
+      "name": "real dark street map after theme switch",
+      "pass": true
+    },
+    {
+      "name": "saved dark choice survives reload",
+      "pass": true
+    }
+  ],
+  "mapStyleResponses": {
+    "dark-v11": 200,
+    "light-v11": 200
+  }
+}

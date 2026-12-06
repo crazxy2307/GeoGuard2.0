@@ -67,14 +67,15 @@ const getPrediction = async ({ lat, lng, radiusKm = 5 }) => {
     .slice(0, 3)
     .map(([h]) => parseInt(h));
 
-  const isCurrentHourPeak = peakHours.includes(currentHour);
+  const enoughTemporalData = incidents.length >= 100 && new Set(incidents.map(i => new Date(i.createdAt).toISOString().slice(0, 10))).size >= 14;
+  const isCurrentHourPeak = enoughTemporalData && peakHours.includes(currentHour);
   const avgSeverity = incidents.length
     ? incidents.reduce((s, i) => s + i.severity, 0) / incidents.length
     : 2;
 
   const densityScore  = Math.min(0.5, incidents.length / 20 * 0.5);
   const severityScore = (avgSeverity / 5) * 0.3;
-  const timeScore     = isCurrentHourPeak ? 0.2 : 0.05;
+  const timeScore = enoughTemporalData && isCurrentHourPeak ? 0.2 : 0;
   const predictedRisk = densityScore + severityScore + timeScore;
 
   const hotspots = clusterHotspots(incidents);
@@ -87,10 +88,12 @@ const getPrediction = async ({ lat, lng, radiusKm = 5 }) => {
               : 'stable';
 
   return {
-    predicted_risk: Math.round(Math.min(1, predictedRisk) * 100) / 100,
+    predicted_risk: incidents.length ? Math.round(Math.min(1, predictedRisk) * 100) / 100 : null,
+    assessment_type: 'Uncalibrated historical heuristic; not a validated prediction',
+    temporal_data_sufficient: enoughTemporalData,
     incident_count: incidents.length,
     avg_severity: Math.round(avgSeverity * 10) / 10,
-    peak_hours: peakHours,
+    peak_hours: enoughTemporalData ? peakHours : [],
     risk_trend: trend,
     hotspots: hotspots.slice(0, 5),
     generated_at: new Date(),

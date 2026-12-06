@@ -4,7 +4,7 @@ export function Skeleton({ className }) {
   return (
     <div
       className={cn(
-        'animate-pulse rounded-lg bg-white/8',
+        'animate-pulse rounded-lg bg-foreground/8',
         className
       )}
     />
@@ -31,7 +31,7 @@ export function IncidentCardSkeleton() {
 
 export function StatCardSkeleton() {
   return (
-    <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/8 space-y-2">
+    <div className="p-4 rounded-2xl bg-foreground/[0.03] border border-border/8 space-y-2">
       <Skeleton className="h-3 w-20" />
       <Skeleton className="h-8 w-16" />
       <Skeleton className="h-2.5 w-24" />
@@ -41,10 +41,10 @@ export function StatCardSkeleton() {
 
 export function MediaSkeleton() {
   return (
-    <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-video">
+    <div className="relative rounded-xl overflow-hidden bg-foreground/5 aspect-video">
       <Skeleton className="absolute inset-0 rounded-none" />
       <div className="absolute inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full bg-white/10 animate-pulse" />
+        <div className="w-8 h-8 rounded-full bg-foreground/10 animate-pulse" />
       </div>
     </div>
   );

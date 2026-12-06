@@ -25,15 +25,15 @@ export default function TopBar({ onMenuOpen }) {
           const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${MAPBOX_TOKEN}&types=place,address,poi&limit=3`);
           const data = await res.json();
           mapboxResults = data.features?.map(f => ({ type: 'location', id: f.id, text: f.place_name, center: f.center })) || [];
-        } catch(e) {}
+        } catch { mapboxResults = []; }
       }
-      
+
       const { liveIncidents } = useAppStore.getState();
       const incidentResults = liveIncidents
         .filter(i => i.title.toLowerCase().includes(searchQuery.toLowerCase()) || i.address?.toLowerCase().includes(searchQuery.toLowerCase()))
         .map(i => ({ type: 'incident', id: i.id, text: i.title, data: i }))
         .slice(0, 3);
-        
+
       setSuggestions([...incidentResults, ...mapboxResults]);
     }, 300);
     return () => clearTimeout(timer);
@@ -55,11 +55,11 @@ export default function TopBar({ onMenuOpen }) {
       initial={{ y: -60, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.4, ease: 'easeOut' }}
-      className="absolute top-4 left-4 right-4 z-30 pointer-events-auto"
+      className="map-topbar absolute top-4 left-4 right-4 z-30 pointer-events-auto"
     >
       <div className="flex items-center gap-3">
         {/* Logo */}
-        <div 
+        <div
           className="flex items-center gap-2.5 glass-panel rounded-2xl px-4 py-2.5 shadow-card flex-shrink-0 cursor-pointer hover:border-primary/50 transition-colors"
           onClick={() => setView('landing')}
           title="Return to Home"
@@ -72,10 +72,10 @@ export default function TopBar({ onMenuOpen }) {
           </div>
           <div className="hidden sm:block">
             <div className="flex items-center gap-2">
-              <span className="text-white font-bold text-sm tracking-tight">GeoGuard</span>
+              <h1 className="text-foreground font-bold text-lg tracking-tight">GeoGuard</h1>
               {/* Live mode indicator */}
               <AnimatePresence>
-                {liveMode && (
+                {liveMode && socketConnected && (
                   <motion.span
                     initial={{ opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -106,18 +106,18 @@ export default function TopBar({ onMenuOpen }) {
         <div className="flex-1 relative">
           <div className="glass-panel rounded-2xl shadow-card overflow-hidden">
             <div className="flex items-center px-4 py-2.5 gap-3">
-              <Search className="w-4 h-4 text-white/40 flex-shrink-0" />
+              <Search className="w-4 h-4 text-foreground/65 flex-shrink-0" />
               <input
                 type="text"
                 placeholder="Search locations, incidents..."
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
-                onFocus={() => setShowDropdown(true)}
+                onFocus={() => { useAppStore.getState().closePanels(); setShowDropdown(true); }}
                 onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
-                className="flex-1 bg-transparent text-sm placeholder-white/30 outline-none"
+                className="flex-1 bg-transparent text-sm placeholder-foreground/65 outline-none"
                 style={{ color: 'rgb(var(--fg))', caretColor: '#3B82F6' }}
               />
-              <LiveBadge />
+              {liveMode && socketConnected && <span className="desktop-secondary"><LiveBadge /></span>}
             </div>
           </div>
 
@@ -128,24 +128,24 @@ export default function TopBar({ onMenuOpen }) {
                 initial={{ opacity: 0, y: -5 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -5 }}
-                className="absolute top-full left-0 right-0 mt-2 bg-surface/95 backdrop-blur-xl border border-white/10 shadow-xl rounded-2xl overflow-hidden z-50 py-1"
+                className="absolute top-full left-0 right-0 mt-2 bg-surface/95 backdrop-blur-xl border border-border/10 shadow-xl rounded-2xl overflow-hidden z-50 py-1"
               >
                 {suggestions.map((s, i) => (
                   <button
                     key={`${s.id}-${i}`}
                     onClick={() => handleSelect(s)}
-                    className="w-full text-left px-4 py-2.5 flex items-start gap-3 hover:bg-white/5 transition-colors"
+                    className="w-full text-left px-4 py-2.5 flex items-start gap-3 hover:bg-foreground/5 transition-colors"
                   >
                     <div className="mt-0.5">
                       {s.type === 'incident' ? (
                         <Shield className="w-4 h-4 text-primary" />
                       ) : (
-                        <MapPin className="w-4 h-4 text-white/40" />
+                        <MapPin className="w-4 h-4 text-foreground/65" />
                       )}
                     </div>
                     <div>
-                      <p className="text-white text-sm font-medium leading-tight">{s.text}</p>
-                      <p className="text-white/40 text-[10px] uppercase mt-0.5 tracking-wider">
+                      <p className="text-foreground text-sm font-medium leading-tight">{s.text}</p>
+                      <p className="text-foreground/65 text-[10px] uppercase mt-0.5 tracking-wider">
                         {s.type === 'incident' ? 'Incident' : 'Location'}
                       </p>
                     </div>
@@ -164,7 +164,7 @@ export default function TopBar({ onMenuOpen }) {
             whileTap={{ scale: 0.95 }}
             onClick={() => setNewsPanelOpen(true)}
             title="Safety News"
-            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-white/70 hover:text-white
+            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-foreground/70 hover:text-foreground
                        shadow-card transition-all duration-200 hover:border-primary/40"
           >
             <Newspaper className="w-4 h-4" />
@@ -176,7 +176,7 @@ export default function TopBar({ onMenuOpen }) {
             whileTap={{ scale: 0.95 }}
             onClick={() => setAiAssistantOpen(true)}
             title="AI Safety Assistant"
-            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-white/70 hover:text-white
+            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-foreground/70 hover:text-foreground
                        shadow-card transition-all duration-200 hover:border-primary/40"
           >
             <Brain className="w-4 h-4" />
@@ -189,7 +189,7 @@ export default function TopBar({ onMenuOpen }) {
             onClick={toggleLiveMode}
             title={liveMode ? 'Disable live mode' : 'Enable live mode'}
             className={`w-10 h-10 glass-panel rounded-xl flex items-center justify-center shadow-card transition-all duration-200
-              ${liveMode ? 'text-red-400 border-red-500/40 bg-red-500/10' : 'text-white/70 hover:text-white'}`}
+              ${liveMode ? 'text-red-400 border-red-500/40 bg-red-500/10' : 'text-foreground/70 hover:text-foreground'}`}
           >
             <Radio className="w-4 h-4" />
           </motion.button>
@@ -200,7 +200,7 @@ export default function TopBar({ onMenuOpen }) {
             whileTap={{ scale: 0.95 }}
             onClick={() => setAnalyticsPanelOpen(true)}
             title="Analytics"
-            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-white/70 hover:text-white
+            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-foreground/70 hover:text-foreground
                        shadow-card transition-all duration-200"
           >
             <BarChart2 className="w-4 h-4" />
@@ -212,11 +212,12 @@ export default function TopBar({ onMenuOpen }) {
             whileTap={{ scale: 0.95 }}
             onClick={onMenuOpen}
             title="Menu"
-            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-white/70 hover:text-white
+            aria-label="Menu"
+            className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-foreground/70 hover:text-foreground
                        shadow-card transition-all duration-200 relative"
           >
             {notifications.length > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-on-accent text-[9px] font-bold rounded-full flex items-center justify-center">
                 {notifications.length}
               </span>
             )}

@@ -20,7 +20,7 @@ const IncidentFeedItem = forwardRef(({ incident, onClick, index }, ref) => {
       transition={{ duration: 0.25, delay: index * 0.04 }}
       onClick={() => onClick(incident)}
       className="relative flex items-start gap-3 p-3 rounded-xl cursor-pointer
-                 hover:bg-white/[0.06] border border-transparent hover:border-white/10
+                 hover:bg-foreground/[0.06] border border-transparent hover:border-border/10
                  transition-all duration-200 group overflow-hidden"
     >
       {/* Left accent bar — severity colored */}
@@ -38,7 +38,7 @@ const IncidentFeedItem = forwardRef(({ incident, onClick, index }, ref) => {
 
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-1 mb-1">
-          <p className="text-white/90 text-xs font-semibold truncate group-hover:text-white transition-colors leading-tight">
+          <p className="text-foreground/90 text-xs font-semibold truncate group-hover:text-foreground transition-colors leading-tight">
             {incident.title}
           </p>
           <SeverityBadge severity={incident.severity} className="flex-shrink-0 text-[9px] px-1.5 py-0.5" />
@@ -81,12 +81,12 @@ export default function IncidentFeed({ onIncidentClick }) {
     >
       <div className="glass-panel rounded-2xl shadow-card overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/8">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-border/8">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-3.5 h-3.5 text-primary" />
-            <span className="text-white font-semibold text-sm">Live Feed</span>
+            <span className="text-foreground font-semibold text-sm">Live Feed</span>
           </div>
-          <span className="micro-label bg-white/8 px-2 py-0.5 rounded-full text-white/50">
+          <span className="micro-label bg-foreground/8 px-2 py-0.5 rounded-full text-foreground/65">
             {liveIncidents.length} incidents
           </span>
         </div>
@@ -109,9 +109,9 @@ export default function IncidentFeed({ onIncidentClick }) {
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="py-8 text-center"
+                className="py-5 text-center"
               >
-                <MapPin className="w-6 h-6 mx-auto mb-2 opacity-20 text-white" />
+                <MapPin className="w-6 h-6 mx-auto mb-2 opacity-20 text-foreground" />
                 <p className="micro-label">No nearby incidents</p>
               </motion.div>
             )}

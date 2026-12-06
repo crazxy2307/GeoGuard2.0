@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-06",
+  "conditions": "Physical Android Chrome, isolated loopback fixture origin, no MongoDB/Mapbox/provider dispatch. No serial or coordinates recorded.",
+  "checks": [
+    {
+      "name": "light appearance switches and survives physical phone reload",
+      "pass": true
+    },
+    {
+      "name": "dark appearance switches and survives physical phone reload",
+      "pass": true
+    }
+  ]
+}

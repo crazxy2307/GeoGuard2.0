@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Navigation, Shield, Zap, MapPin, ArrowRight, AlertTriangle, Clock, Route, Car, Bike, Footprints, Siren } from 'lucide-react';
+import AppDrawer from '../../components/ui/AppDrawer';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import { Navigation, Shield, Zap, MapPin, AlertTriangle, Clock, Route, Car, Bike, Footprints, Siren } from "lucide-react";
 import useAppStore from '../../store/useAppStore';
 import Button from '../../components/ui/Button';
 import { getSeverityColor } from '../../utils/helpers';
@@ -10,27 +11,13 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
 async function fetchRoutesWithAlternatives(origin, destination, profile = 'driving') {
   if (!MAPBOX_TOKEN || MAPBOX_TOKEN === 'pk.demo') {
-    // Return mock routes
-    return [
-      {
-        geometry: { type: 'LineString', coordinates: [origin, [origin[0] + 0.01, origin[1] + 0.01], destination] },
-        duration: Math.round(Math.random() * 1800 + 300),
-        distance: Math.round(Math.random() * 15000 + 2000),
-        steps: [],
-      },
-      {
-        geometry: { type: 'LineString', coordinates: [origin, [origin[0] - 0.01, origin[1] - 0.01], destination] },
-        duration: Math.round(Math.random() * 2000 + 500),
-        distance: Math.round(Math.random() * 18000 + 3000),
-        steps: [],
-      }
-    ];
+    throw new Error('Routing needs a configured Mapbox token and an internet connection. Open a saved route in Offline & safety when offline.');
   }
   const url = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${origin[0]},${origin[1]};${destination[0]},${destination[1]}?alternatives=true&geometries=geojson&overview=full&steps=true&banner_instructions=true&voice_instructions=true&access_token=${MAPBOX_TOKEN}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
   const data = await res.json();
   if (!data.routes || data.routes.length === 0) throw new Error('No route found');
-  
+
   return data.routes.map(route => {
     const steps = (route.legs || []).flatMap((leg) => leg.steps || []);
     return { ...route, steps };
@@ -71,10 +58,17 @@ function LocationInput({ value, onChange, onSelectCoords, placeholder, icon: Ico
       const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
       if (!MAPBOX_TOKEN || MAPBOX_TOKEN === 'pk.demo') return;
       try {
-        const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(value)}.json?access_token=${MAPBOX_TOKEN}&types=place,address,poi&limit=6`);
+        let geocodeUrl = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(value)}.json?access_token=${MAPBOX_TOKEN}&types=place,address,poi&limit=6`;
+        if (userLocation) {
+          geocodeUrl += `&proximity=${userLocation.lng},${userLocation.lat}`;
+          // ~50km bounding box around user
+          const delta = 0.45;
+          geocodeUrl += `&bbox=${userLocation.lng - delta},${userLocation.lat - delta},${userLocation.lng + delta},${userLocation.lat + delta}`;
+        }
+        const res = await fetch(geocodeUrl);
         const data = await res.json();
         setSuggestions(data.features || []);
-      } catch(e) {}
+      } catch { setSuggestions([]); }
     }, 300);
     return () => clearTimeout(timer);
   }, [value, userLocation]);
@@ -92,7 +86,7 @@ function LocationInput({ value, onChange, onSelectCoords, placeholder, icon: Ico
         className="input-glass pl-8 text-sm w-full"
       />
       {showDropdown && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-surface/95 backdrop-blur border border-white/10 shadow-lg rounded-xl overflow-hidden z-50">
+        <div className="absolute top-full left-0 right-0 mt-1 bg-surface/95 backdrop-blur border border-border/10 shadow-lg rounded-xl overflow-hidden z-50">
           {suggestions.map(s => {
             const dist = userLocation && s.center
               ? calcDist(userLocation.lat, userLocation.lng, s.center[1], s.center[0])
@@ -101,19 +95,19 @@ function LocationInput({ value, onChange, onSelectCoords, placeholder, icon: Ico
               <button
                 key={s.id}
                 onClick={() => { onChange(s.place_name); onSelectCoords?.(s.center); setShowDropdown(false); }}
-                className="w-full text-left px-3 py-2.5 hover:bg-white/8 transition-colors flex items-start gap-2 group"
+                className="w-full text-left px-3 py-2.5 hover:bg-foreground/8 transition-colors flex items-start gap-2 group"
               >
-                <MapPin className="w-3 h-3 text-white/30 mt-0.5 flex-shrink-0 group-hover:text-primary" />
+                <MapPin className="w-3 h-3 text-foreground/65 mt-0.5 flex-shrink-0 group-hover:text-primary" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-white/80 group-hover:text-white truncate">
+                  <p className="text-xs text-foreground/80 group-hover:text-foreground truncate">
                     {s.text || s.place_name.split(',')[0]}
                   </p>
-                  <p className="text-[10px] text-white/35 truncate mt-0.5">
+                  <p className="text-[10px] text-foreground/65 truncate mt-0.5">
                     {s.place_name}
                   </p>
                 </div>
                 {dist != null && (
-                  <span className="text-[10px] text-white/30 flex-shrink-0 mt-0.5">
+                  <span className="text-[10px] text-foreground/65 flex-shrink-0 mt-0.5">
                     {formatSuggestionDist(dist)}
                   </span>
                 )}
@@ -140,7 +134,7 @@ export default function RoutingPanel({ mapRef }) {
   const [activeRoute, setActiveRoute] = useState(null);
   const watchIdRef = useRef(null);
 
-  const { setNavigation, setJourneyActive, setJourneyCompleted, journeyActive, journeyCompleted, clearNavigation } = useAppStore();
+  const { setNavigation, setJourneyActive, setJourneyCompleted, journeyActive } = useAppStore();
 
   const { data: zoneRiskData, isLoading: riskLoading } = useZoneRisk(viewport?.lat, viewport?.lng);
   const areaRiskScore = zoneRiskData?.zone_risk || 0;
@@ -171,7 +165,7 @@ export default function RoutingPanel({ mapRef }) {
         (pos) => {
           const { longitude: lng, latitude: lat } = pos.coords;
           const store = useAppStore.getState();
-          store.setUserLocation({ lng, lat });
+          store.setUserLocation({ lng, lat, accuracy: pos.coords.accuracy, timestamp: pos.timestamp, source: 'browser' });
 
           // Auto-follow camera with direction and pitch
           if (mapRef?.current) {
@@ -186,7 +180,7 @@ export default function RoutingPanel({ mapRef }) {
               const x = Math.cos(prevLoc.lat * Math.PI / 180) * Math.sin(lat * Math.PI / 180) -
                         Math.sin(prevLoc.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.cos((lng - prevLoc.lng) * Math.PI / 180);
               const calcBearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-              
+
               // Only update bearing if moved > 2 meters to avoid jitter
               const dLat = (lat - prevLoc.lat) * 111320;
               const dLng = (lng - prevLoc.lng) * 111320 * Math.cos(lat * Math.PI / 180);
@@ -195,10 +189,10 @@ export default function RoutingPanel({ mapRef }) {
               }
             }
 
-            mapRef.current.easeTo({ 
-              center: [lng, lat], 
-              bearing, 
-              pitch: 60, 
+            mapRef.current.easeTo({
+              center: [lng, lat],
+              bearing,
+              pitch: 60,
               duration: 1000,
               easing: (t) => t * (2 - t)
             });
@@ -227,15 +221,6 @@ export default function RoutingPanel({ mapRef }) {
     }
   };
 
-  const stopJourney = () => {
-    if (watchIdRef.current) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-    clearNavigation();
-    setJourneyCompleted(false);
-  };
-
   const prevJourneyActive = useRef(journeyActive);
   useEffect(() => {
     // If journey transitions from active to inactive (e.g. HUD cross button clicked), clear the map
@@ -259,7 +244,7 @@ export default function RoutingPanel({ mapRef }) {
     if (routingPanelOpen && userLocation && !origin) {
       setOrigin('My location');
     }
-  }, [routingPanelOpen, userLocation]);
+  }, [routingPanelOpen, userLocation, origin]);
 
   const close = () => {
     setRoutingPanelOpen(false);
@@ -275,7 +260,7 @@ export default function RoutingPanel({ mapRef }) {
     }
   };
 
-  const drawRouteOnMap = (route, sourceId, layerId, color, isDashed = false, exactDestCoords = null) => {
+  const drawRouteOnMap = useCallback((route, sourceId, layerId, color, isDashed = false, exactDestCoords = null) => {
     if (!mapRef?.current) return;
     const map = mapRef.current;
     if (!map.getStyle) return;
@@ -284,7 +269,7 @@ export default function RoutingPanel({ mapRef }) {
     if (map.getLayer(layerId + '-casing')) map.removeLayer(layerId + '-casing');
     if (map.getLayer(layerId)) map.removeLayer(layerId);
     if (map.getSource(sourceId)) map.removeSource(sourceId);
-    
+
     // Clean up connection line
     if (map.getLayer(layerId + '-conn')) map.removeLayer(layerId + '-conn');
     if (map.getSource(sourceId + '-conn')) map.removeSource(sourceId + '-conn');
@@ -357,12 +342,12 @@ export default function RoutingPanel({ mapRef }) {
         'circle-pitch-alignment': 'map'
       }
     });
-  };
+  }, [mapRef]);
 
   // Update map drawing when activeRoute changes
   useEffect(() => {
     if (!mapRef?.current?.getStyle) return;
-    
+
     // Clear ALL route layers first
     ['route-safe', 'route-fast'].forEach(layerId => {
       const map = mapRef.current;
@@ -380,7 +365,7 @@ export default function RoutingPanel({ mapRef }) {
     } else if (activeRoute === 'fast') {
       drawRouteOnMap(routes.fast, 'route-fast-src', 'route-fast', '#3B82F6', false, routes.destCoords);
     }
-  }, [routes, activeRoute, mapRef]);
+  }, [routes, activeRoute, mapRef, drawRouteOnMap]);
 
   const handleGetRoutes = async () => {
     if (!origin.trim() || !destination.trim()) {
@@ -418,7 +403,8 @@ export default function RoutingPanel({ mapRef }) {
       }
 
       if (!originCoords) {
-        originCoords = userLocation ? [userLocation.lng, userLocation.lat] : [-74.006, 40.7128];
+        if (!userLocation) throw new Error('Choose an origin or provide your position.');
+        originCoords = [userLocation.lng, userLocation.lat];
       }
       if (!destCoords) {
         setError('Could not find destination location. Try selecting a suggestion.');
@@ -453,33 +439,26 @@ export default function RoutingPanel({ mapRef }) {
              riskScore += incident.severity * 10;
            }
         });
-        
+
         return { ...route, rawRisk: Math.min(100, riskScore) };
       });
 
       // Fastest route is always the primary route returned by Mapbox (index 0)
       let fastestRoute = evaluatedRoutes[0];
-      
+
       // Safest route is the one with the absolute lowest risk. If tied, it's the fastest.
       let safestRoute = [...evaluatedRoutes].sort((a, b) => {
         if (a.rawRisk !== b.rawRisk) return a.rawRisk - b.rawRisk;
         return a.duration - b.duration;
       })[0];
 
-      // If the fastest route is ALSO the safest route, and we have alternatives,
-      // let's explicitly designate the alternative as "safest" if it has identical risk
-      // just so the UI shows two separate paths when possible (unless there is only 1 path).
-      if (fastestRoute === safestRoute && evaluatedRoutes.length > 1) {
-        safestRoute = evaluatedRoutes[1]; 
-      }
-
       const result = {
         fast: { ...fastestRoute, risk: fastestRoute.rawRisk, label: 'Fastest', color: '#3B82F6' },
-        safe: { ...safestRoute, risk: safestRoute.rawRisk, label: 'Safest', color: '#10B981' },
+        safe: { ...safestRoute, risk: safestRoute.rawRisk, label: 'Lower estimated risk', color: '#10B981' },
         originCoords,
         destCoords,
       };
-      
+
       setRoutes(result);
       setActiveRoute('safe');
 
@@ -499,51 +478,32 @@ export default function RoutingPanel({ mapRef }) {
   };
 
   return (
-    <AnimatePresence>
-      {routingPanelOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={close}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
-          />
-
-          <motion.div
-            initial={{ x: '-100%', opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: '-100%', opacity: 0 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-            className="fixed left-0 top-0 bottom-0 w-80 z-50 bg-surface/98 backdrop-blur-2xl border-r border-white/10 shadow-card flex flex-col"
-          >
-            <div className="p-5 border-b border-white/8">
+    <AppDrawer open={routingPanelOpen} onClose={close} label="routes">
+            <div className="p-5 border-b border-border/8">
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
                     <Route className="w-4 h-4 text-emerald-400" />
                   </div>
                   <div>
-                    <h2 className="text-white font-bold">Smart Routing</h2>
-                    <p className="text-white/40 text-xs">Avoid danger zones</p>
+                    <h2 className="text-foreground font-bold">Smart Routing</h2>
+                    <p className="text-foreground/65 text-xs">Avoid danger zones</p>
                   </div>
                 </div>
-                <button onClick={close} className="text-white/40 hover:text-white transition-colors">
-                  <X className="w-5 h-5" />
-                </button>
+
               </div>
             </div>
 
-            <div className="p-4 space-y-3 border-b border-white/8">
+            <div className="p-4 space-y-3 border-b border-border/8">
               <LocationInput
                 value={origin}
                 onChange={(v) => { setOrigin(v); setOriginCoordsState(null); }}
                 onSelectCoords={(coords) => setOriginCoordsState(coords)}
                 placeholder={userLocation ? 'My location' : 'Origin address...'}
-                iconClass="w-2.5 h-2.5 rounded-full bg-blue-400 border-2 border-white/20"
+                iconClass="w-2.5 h-2.5 rounded-full bg-blue-400 border-2 border-border/20"
                 userLocation={userLocation}
               />
-              <div className="absolute left-[1.85rem] h-4 w-px bg-white/20" style={{ marginTop: '-8px' }} />
+              <div className="absolute left-[1.85rem] h-4 w-px bg-foreground/20" style={{ marginTop: '-8px' }} />
               <LocationInput
                 value={destination}
                 onChange={(v) => { setDestination(v); setDestCoordsState(null); }}
@@ -570,7 +530,7 @@ export default function RoutingPanel({ mapRef }) {
                     className={`flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[10px] font-semibold border transition-all
                       ${transportMode === id
                         ? 'bg-blue-500/20 border-blue-500/50 text-blue-400'
-                        : 'bg-white/5 border-white/10 text-white/50 hover:text-white/70'
+                        : 'bg-foreground/5 border-border/10 text-foreground/65 hover:text-foreground/70'
                       }`}
                   >
                     <Icon className="w-4 h-4 mb-0.5" />
@@ -582,7 +542,7 @@ export default function RoutingPanel({ mapRef }) {
               {/* Route type toggle */}
               <div className="flex gap-2">
                 {[
-                  { id: 'safe', icon: Shield, label: 'Safest', color: 'emerald' },
+                  { id: 'safe', icon: Shield, label: 'Lower estimated risk', color: 'emerald' },
                   { id: 'fast', icon: Zap, label: 'Fastest', color: 'amber' },
                 ].map(({ id, icon: Icon, label, color }) => (
                   <button
@@ -593,7 +553,7 @@ export default function RoutingPanel({ mapRef }) {
                         ? color === 'emerald'
                           ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
                           : 'bg-blue-500/20 border-blue-500/50 text-blue-400'
-                        : 'bg-white/5 border-white/10 text-white/50 hover:text-white/70'
+                        : 'bg-foreground/5 border-border/10 text-foreground/65 hover:text-foreground/70'
                       }`}
                   >
                     <Icon className="w-3.5 h-3.5" /> {label}
@@ -610,7 +570,7 @@ export default function RoutingPanel({ mapRef }) {
             <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
               {routes ? (
                 <>
-                  <p className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-3">Route Options</p>
+                  <p className="text-foreground/65 text-xs font-semibold uppercase tracking-wider mb-3">Route Options</p>
 
                   {[
                     { key: 'safe', ...routes.safe },
@@ -626,14 +586,14 @@ export default function RoutingPanel({ mapRef }) {
                         onClick={() => setActiveRoute(route.key)}
                         className={`w-full text-left p-4 rounded-2xl border transition-all duration-200
                           ${isActive
-                            ? 'bg-white/8 border-white/20 shadow-card'
-                            : 'bg-white/3 border-white/8 hover:bg-white/6'
+                            ? 'bg-foreground/8 border-border/20 shadow-card'
+                            : 'bg-foreground/3 border-border/8 hover:bg-foreground/6'
                           }`}
                       >
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
                             <div className="w-3 h-3 rounded-full" style={{ backgroundColor: route.color }} />
-                            <span className="text-white font-semibold text-sm">{route.label}</span>
+                            <span className="text-foreground font-semibold text-sm">{route.label}</span>
                           </div>
                           {isActive && (
                             <span className="text-[10px] bg-primary/20 text-primary border border-primary/30 rounded-full px-2 py-0.5">
@@ -644,24 +604,24 @@ export default function RoutingPanel({ mapRef }) {
 
                         <div className="grid grid-cols-3 gap-2">
                           <div className="text-center">
-                            <Clock className="w-3.5 h-3.5 text-white/40 mx-auto mb-1" />
-                            <p className="text-white font-bold text-sm">{formatDuration(route.duration)}</p>
-                            <p className="text-white/40 text-[10px]">Duration</p>
+                            <Clock className="w-3.5 h-3.5 text-foreground/65 mx-auto mb-1" />
+                            <p className="text-foreground font-bold text-sm">{formatDuration(route.duration)}</p>
+                            <p className="text-foreground/65 text-[10px]">Duration</p>
                           </div>
                           <div className="text-center">
-                            <Navigation className="w-3.5 h-3.5 text-white/40 mx-auto mb-1" />
-                            <p className="text-white font-bold text-sm">{formatDistance(route.distance)}</p>
-                            <p className="text-white/40 text-[10px]">Distance</p>
+                            <Navigation className="w-3.5 h-3.5 text-foreground/65 mx-auto mb-1" />
+                            <p className="text-foreground font-bold text-sm">{formatDistance(route.distance)}</p>
+                            <p className="text-foreground/65 text-[10px]">Distance</p>
                           </div>
                           <div className="text-center">
                             <AlertTriangle className="w-3.5 h-3.5 mx-auto mb-1" style={{ color: rColor }} />
                             <p className="font-bold text-sm" style={{ color: rColor }}>{route.risk}%</p>
-                            <p className="text-white/40 text-[10px]">Risk</p>
+                            <p className="text-foreground/65 text-[10px]">Risk</p>
                           </div>
                         </div>
 
                         {/* Risk bar */}
-                        <div className="mt-3 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div className="mt-3 h-1.5 bg-foreground/10 rounded-full overflow-hidden">
                           <motion.div
                             initial={{ width: 0 }}
                             animate={{ width: `${route.risk}%` }}
@@ -693,7 +653,7 @@ export default function RoutingPanel({ mapRef }) {
                       {liveIncidents.filter((i) => i.severity >= 4).slice(0, 3).map((i) => (
                         <div key={i.id} className="flex items-center gap-2 py-1">
                           <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: getSeverityColor(i.severity) }} />
-                          <span className="text-white/60 text-xs truncate">{i.title}</span>
+                          <span className="text-foreground/60 text-xs truncate">{i.title}</span>
                         </div>
                       ))}
                     </div>
@@ -701,25 +661,25 @@ export default function RoutingPanel({ mapRef }) {
                 </>
               ) : (
                 <div className="py-12 text-center space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center mx-auto">
-                    <Route className="w-6 h-6 text-white/30" />
+                  <div className="w-14 h-14 rounded-2xl bg-foreground/4 border border-border/8 flex items-center justify-center mx-auto">
+                    <Route className="w-6 h-6 text-foreground/65" />
                   </div>
                   <div>
-                    <p className="text-white/50 text-sm font-semibold">Plan your route</p>
-                    <p className="text-white/30 text-xs mt-1">
+                    <p className="text-foreground/65 text-sm font-semibold">Plan your route</p>
+                    <p className="text-foreground/65 text-xs mt-1">
                       {liveIncidents.length} incidents tracked in your area
                     </p>
                   </div>
 
                   {/* Area risk */}
-                  <div className="bg-white/4 border border-white/8 rounded-xl p-3 text-left">
-                    <p className="text-white/50 text-xs mb-2 font-semibold">Current Area Risk</p>
+                  <div className="bg-foreground/4 border border-border/8 rounded-xl p-3 text-left">
+                    <p className="text-foreground/65 text-xs mb-2 font-semibold">Current Area Risk</p>
                     <div className="flex items-center gap-2">
                         {riskLoading ? (
-                            <span className="text-white/70 text-xs animate-pulse">Calculating area risk score...</span>
+                            <span className="text-foreground/70 text-xs animate-pulse">Calculating area risk score...</span>
                         ) : (
                           <>
-                            <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+                            <div className="flex-1 h-2 bg-foreground/10 rounded-full overflow-hidden">
                               <div
                                 className="h-full rounded-full transition-all"
                                 style={{
@@ -728,7 +688,7 @@ export default function RoutingPanel({ mapRef }) {
                                 }}
                               />
                             </div>
-                            <span className="text-white/70 text-xs font-bold w-8">{areaRiskScore}%</span>
+                            <span className="text-foreground/70 text-xs font-bold w-8">{areaRiskScore}%</span>
                           </>
                       )}
                     </div>
@@ -736,10 +696,6 @@ export default function RoutingPanel({ mapRef }) {
                 </div>
               )}
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </AppDrawer>
   );
 }
-

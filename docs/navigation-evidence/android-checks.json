@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-06",
+  "conditions": "Physical Android Chrome, isolated fixture origin and synthetic location. No real account, report submission, location sharing or dispatch. Serial and precise location omitted.",
+  "checks": [
+    {
+      "name": "main header remains clickable with a section open",
+      "pass": true
+    },
+    {
+      "name": "bottom navigation switches directly into routes",
+      "pass": true
+    },
+    {
+      "name": "report text survives switching sections",
+      "pass": true
+    },
+    {
+      "name": "opaque sliding drawer in both themes",
+      "pass": true
+    },
+    {
+      "name": "Map returns to an unobstructed workspace",
+      "pass": true
+    }
+  ],
+  "overflow": false
+}

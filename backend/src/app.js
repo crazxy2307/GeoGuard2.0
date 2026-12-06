@@ -17,16 +17,17 @@ const predictionRoutes = require('./routes/prediction');
 const newsRoutes = require('./routes/news');
 const chatRoutes = require('./routes/chat');
 
-const createApp = () => {
+const createApp = ({ uploadProvider } = {}) => {
   const app = express();
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(compression());
   app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: (origin, done) => done(null, !origin || require('./services/oauthFlow').allowedOrigins().includes(origin)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   }));
+  app.use('/api', (_, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
 
@@ -37,7 +38,10 @@ const createApp = () => {
   configurePassport();
   app.use(passport.initialize());
 
-  app.use(generalLimiter);
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/news')) return next();
+    return generalLimiter(req, res, next);
+  });
 
   app.use((req, res, next) => {
     req.io = req.app.get('io');
@@ -49,8 +53,12 @@ const createApp = () => {
   app.use('/api/auth', authRoutes);
   app.use('/api/incidents', incidentRoutes);
   app.use('/api/users', userRoutes);
+  app.use('/api/alerts', require('./routes/alerts').router);
+  app.use('/api/journeys', require('./routes/journeys'));
   app.use('/api/admin', adminRoutes);
   app.use('/api/media', mediaRoutes);
+  app.use('/api/uploads', require('./routes/uploads').createUploadRouter(uploadProvider));
+  app.use('/api/report-sync', require('./routes/reportSync'));
   app.use('/api/prediction', predictionRoutes);
   app.use('/api/news', newsRoutes);
   app.use('/api/chat', chatRoutes);

@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Brain, Send, MapPin, Loader, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import AppDrawer from '../../components/ui/AppDrawer';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Brain, Send, MapPin, Loader, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import useAppStore from '../../store/useAppStore';
 import axios from 'axios';
@@ -17,16 +17,16 @@ export default function AiAssistant({ open, onClose }) {
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-  
+
   // Voice state
   const [isListening, setIsListening] = useState(false);
   const [isVoiceEnabled, setIsVoiceEnabled] = useState(false); // default muted
   const [micSupported, setMicSupported] = useState(true);
-  
+
   // Refs to avoid stale closures in speech recognition callback
   const isVoiceEnabledRef = useRef(isVoiceEnabled);
   const askRef = useRef(null);
-  
+
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
 
@@ -50,16 +50,9 @@ export default function AiAssistant({ open, onClose }) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Load history
-  useEffect(() => {
-    if (open && token) {
-      loadHistory();
-    }
-  }, [open, token]);
-
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '').replace(/\/$/, '');
       const { data } = await axios.get(`${apiUrl}/api/chat/history`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -73,7 +66,14 @@ export default function AiAssistant({ open, onClose }) {
     } catch (e) {
       console.error('Failed to load chat history:', e);
     }
-  };
+  }, [token]);
+
+  // Load history
+  useEffect(() => {
+    if (open && token) {
+      loadHistory();
+    }
+  }, [open, token, loadHistory]);
 
   // Speech Recognition setup
   useEffect(() => {
@@ -102,7 +102,7 @@ export default function AiAssistant({ open, onClose }) {
           isVoiceEnabledRef.current = true;
           // Use askRef to always call the latest version of ask
           if (askRef.current) askRef.current(finalTranscript);
-          try { recognitionRef.current.stop(); } catch (e) {}
+          try { recognitionRef.current.stop(); } catch { setIsListening(false); }
         } else if (interimTranscript) {
           setQuery(interimTranscript); // Show live transcription in the input box
         }
@@ -111,7 +111,7 @@ export default function AiAssistant({ open, onClose }) {
       recognitionRef.current.onend = () => {
         setIsListening(false);
       };
-      
+
       recognitionRef.current.onerror = (e) => {
         console.error('Speech recognition error:', e.error);
         setIsListening(false);
@@ -134,7 +134,7 @@ export default function AiAssistant({ open, onClose }) {
       return;
     }
     if (isListening) {
-      try { recognitionRef.current.stop(); } catch (e) {}
+      try { recognitionRef.current.stop(); } catch { setIsListening(false); }
       setIsListening(false);
     } else {
       setQuery('');
@@ -152,30 +152,30 @@ export default function AiAssistant({ open, onClose }) {
     if (!isVoiceEnabledRef.current || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    
+
     // Find a girl assistant voice
     const voices = window.speechSynthesis.getVoices();
-    const femaleVoice = voices.find(v => 
-      v.name.includes('Female') || 
-      v.name.includes('Samantha') || 
-      v.name.includes('Zira') || 
+    const femaleVoice = voices.find(v =>
+      v.name.includes('Female') ||
+      v.name.includes('Samantha') ||
+      v.name.includes('Zira') ||
       v.name.includes('Victoria') ||
       (v.name.includes('Google') && v.name.includes('English'))
     );
-    
+
     if (femaleVoice) {
       utterance.voice = femaleVoice;
     }
-    
+
     // Adjust pitch to sound slightly softer/more natural if default
     utterance.pitch = 1.1;
-    
+
     window.speechSynthesis.speak(utterance);
   };
 
   const ask = async (q = query) => {
     if (!q.trim()) return;
-    
+
     const userMsg = { id: Date.now(), type: 'user', text: q };
     setMessages(prev => [...prev, userMsg]);
     setQuery('');
@@ -186,17 +186,17 @@ export default function AiAssistant({ open, onClose }) {
       const currentUrl = window.location.pathname;
       const context = `User is on URL: ${currentUrl}. User location: ${userLocation ? JSON.stringify(userLocation) : 'unknown'}`;
 
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-      const { data } = await axios.post(`${apiUrl}/api/chat/message`, 
+      const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '').replace(/\/$/, '');
+      const { data } = await axios.post(`${apiUrl}/api/chat/message`,
         { message: q, context },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      
+
       const aiMsg = { id: Date.now() + 1, type: 'ai', text: data.reply };
       setMessages(prev => [...prev, aiMsg]);
       speak(data.reply);
-      
-    } catch (e) {
+
+    } catch {
       const errText = 'Sorry, the AI service is currently unavailable.';
       setMessages(prev => [...prev, { id: Date.now() + 1, type: 'ai', text: errText }]);
       speak(errText);
@@ -211,40 +211,24 @@ export default function AiAssistant({ open, onClose }) {
   });
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black z-40"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 20 }}
-            transition={{ type: 'spring', damping: 22, stiffness: 280 }}
-            className="fixed inset-0 flex items-center justify-center z-50 p-4"
-          >
-            <div className="w-full max-w-md bg-surface/98 backdrop-blur-2xl border border-white/12 rounded-3xl shadow-card overflow-hidden flex flex-col max-h-[85vh]">
+    <AppDrawer open={open} onClose={onClose} label="assistant">
+            <div className="w-full max-w-md drawer-surface bg-surface border border-border/12 rounded-3xl shadow-card overflow-hidden flex flex-col max-h-[85vh]">
               {/* Header */}
-              <div className="flex items-center justify-between p-5 border-b border-white/8 shrink-0">
+              <div className="flex items-center justify-between p-5 border-b border-border/8 shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
                     <Brain className="w-4 h-4 text-primary" />
                   </div>
                   <div>
-                    <h2 className="text-white font-bold text-sm">GeoGuard Assistant</h2>
-                    <p className="text-white/40 text-xs">AI-powered safety copilot</p>
+                    <h2 className="text-foreground font-bold text-sm">GeoGuard Assistant</h2>
+                    <p className="text-foreground/65 text-xs">AI-powered safety copilot</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setIsVoiceEnabled(!isVoiceEnabled)} className="text-white/40 hover:text-white transition-colors" title={isVoiceEnabled ? 'Mute AI voice' : 'Enable AI voice'}>
+                  <button onClick={() => setIsVoiceEnabled(!isVoiceEnabled)} className="text-foreground/65 hover:text-foreground transition-colors" title={isVoiceEnabled ? 'Mute AI voice' : 'Enable AI voice'}>
                     {isVoiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                   </button>
-                  <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
+
                 </div>
               </div>
 
@@ -252,7 +236,7 @@ export default function AiAssistant({ open, onClose }) {
               <div className="flex-1 overflow-y-auto p-5 space-y-4 scrollbar-thin">
                 {messages.length === 0 && !loading && (
                   <div className="space-y-4 mt-2">
-                    <div className="flex items-center gap-2 text-white/40 text-xs bg-white/5 p-3 rounded-xl">
+                    <div className="flex items-center gap-2 text-foreground/65 text-xs bg-foreground/5 p-3 rounded-xl">
                       <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
                       <span>
                         {userLocation
@@ -268,7 +252,7 @@ export default function AiAssistant({ open, onClose }) {
                           <button
                             key={s}
                             onClick={() => { ask(s); }}
-                            className="text-sm px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white hover:bg-white/10 transition-all text-left flex items-center justify-between group"
+                            className="text-sm px-4 py-3 rounded-xl bg-foreground/5 border border-border/10 text-foreground/70 hover:text-foreground hover:bg-foreground/10 transition-all text-left flex items-center justify-between group"
                           >
                             {s}
                             <Send className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -282,9 +266,9 @@ export default function AiAssistant({ open, onClose }) {
                 {messages.map((msg) => (
                   <div key={msg.id} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
                     <div className={`text-sm px-4 py-3 max-w-[85%] border leading-relaxed ${
-                      msg.type === 'user' 
-                        ? 'bg-primary/20 text-white rounded-2xl rounded-tr-sm border-primary/20' 
-                        : 'bg-white/5 text-white/90 rounded-2xl rounded-tl-sm border-white/10'
+                      msg.type === 'user'
+                        ? 'bg-primary/20 text-foreground rounded-2xl rounded-tr-sm border-primary/20'
+                        : 'bg-foreground/5 text-foreground/90 rounded-2xl rounded-tl-sm border-border/10'
                     }`}>
                       {/* Using dangerouslySetInnerHTML to allow basic markdown if returned by Gemini (or just text rendering) */}
                       <div style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</div>
@@ -294,23 +278,23 @@ export default function AiAssistant({ open, onClose }) {
 
                 {loading && (
                   <div className="flex justify-start">
-                    <div className="bg-white/5 text-white/60 text-sm px-4 py-3 rounded-2xl rounded-tl-sm max-w-[85%] border border-white/10 flex items-center gap-2">
+                    <div className="bg-foreground/5 text-foreground/60 text-sm px-4 py-3 rounded-2xl rounded-tl-sm max-w-[85%] border border-border/10 flex items-center gap-2">
                       <Loader className="w-4 h-4 text-primary animate-spin" />
                       Thinking...
                     </div>
                   </div>
                 )}
-                
+
                 <div ref={messagesEndRef} />
               </div>
 
               {/* Query input */}
-              <div className="p-4 shrink-0 border-t border-white/10 bg-surface/98">
+              <div className="p-4 shrink-0 border-t border-border/10 drawer-surface bg-surface">
                 <div className="flex gap-2">
-                  <button 
+                  <button
                     onClick={toggleListen}
                     className={`w-10 h-10 flex shrink-0 items-center justify-center rounded-xl transition-colors ${
-                      isListening ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-white/5 text-white/40 hover:text-white/80 border border-white/10'
+                      isListening ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-foreground/5 text-foreground/65 hover:text-foreground/80 border border-border/10'
                     }`}
                   >
                     {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -328,9 +312,6 @@ export default function AiAssistant({ open, onClose }) {
                 </div>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </AppDrawer>
   );
 }

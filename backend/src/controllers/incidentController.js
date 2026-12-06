@@ -1,3 +1,5 @@
+const { uuid, coordinates, fingerprint } = require('../domain/safety');
+const { emitIncident } = require('../sockets/incidentEvents');
 const { body } = require('express-validator');
 const { validate } = require('../middleware/validate');
 const Incident = require('../models/incident');
@@ -7,6 +9,10 @@ const { verifyIncident, validateIncidentText } = require('../services/aiVerifica
 
 const createValidation = [
   body('category').notEmpty().trim(),
+  body('description').optional().isString().isLength({ max: 5000 }),
+  body('locationAccuracy').optional({ nullable: true }).isFloat({ min: 0, max: 100000 }),
+  body('clientReportId').optional().isUUID(),
+  body('reportedAt').optional().isISO8601(),
   body('title').trim().isLength({ min: 3, max: 255 }),
   body('severity').isInt({ min: 1, max: 5 }),
   body('lng').isFloat({ min: -180, max: 180 }),
@@ -71,6 +77,8 @@ const simulateAITags = (category, description) => {
 };
 
 const createIncident = async (req, res) => {
+  const clientReportId = req.body.clientReportId;
+  let requestFingerprint;
   try {
     const { category, subcategory, title, description, severity, lng, lat, address, city, country, mediaUrls, mediaMeta } = req.body;
 
@@ -78,6 +86,16 @@ const createIncident = async (req, res) => {
       return res.status(400).json({ error: 'Invalid category' });
     }
 
+    const reportedAt = req.body.reportedAt ? new Date(req.body.reportedAt) : new Date();
+    if (reportedAt.getTime() > Date.now() + 300000 || reportedAt.getTime() < Date.now() - 72 * 3600000) return res.status(422).json({ error: 'Report time is outside the 72-hour submission window. Review and create a new report.' });
+    requestFingerprint = fingerprint({ category, title, description: description || '', severity: Number(severity), lng: Number(lng), lat: Number(lat), mediaUrls: mediaUrls || [] });
+    if (clientReportId) {
+      const previous = await Incident.findOne({ userId: req.user._id, clientReportId });
+      if (previous) {
+        if (previous.requestFingerprint !== requestFingerprint) return res.status(409).json({ error: 'This report ID was already used for different content. Review the report.' });
+        return res.json({ incident: previous.toJSON(), duplicate: true });
+      }
+    }
     // Synchronous text validation to block gibberish and spam immediately
     const textValidation = await validateIncidentText(category, title, description);
     if (textValidation && textValidation.is_spam) {
@@ -92,6 +110,10 @@ const createIncident = async (req, res) => {
     const incident = await Incident.create({
       userId: req.user?._id || null,
       category, subcategory, title, description,
+      ...(clientReportId && { clientReportId, requestFingerprint }),
+      reportedAt, locationAccuracy: req.body.locationAccuracy ?? undefined,
+      activeUntil: new Date(reportedAt.getTime() + 6 * 3600000),
+      expiresAt: new Date(reportedAt.getTime() + 72 * 3600000),
       severity: parseInt(severity),
       location: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] },
       address, city, country,
@@ -99,6 +121,7 @@ const createIncident = async (req, res) => {
       mediaUrls: mediaUrls || [],
       mediaMeta: mediaMeta || [],
       thumbnail,
+      mediaPending: req.body.mediaPending === true,
       isFake: false,
       isActive: true,
     });
@@ -112,7 +135,7 @@ const createIncident = async (req, res) => {
     const populated = await incident.populate('userId', 'name avatarUrl trustScore');
     const plain = populated.toJSON();
 
-    req.io?.emit('new_incident', plain);
+    await emitIncident(req.io, 'new_incident', plain);
     res.status(201).json({ incident: plain });
 
     // Background asynchronous AI verification
@@ -129,45 +152,25 @@ const createIncident = async (req, res) => {
 
         if (!aiResult) return;
 
-        if (aiResult.is_fake) {
-          // It was a fake! Revert and penalize.
-          await Incident.findByIdAndUpdate(incident._id, { isFake: true, isActive: false });
-
-          if (req.user) {
-            // Deduct the optimistic +10 points AND slap a -20 point penalty
-            await User.penalizeTrust(req.user._id, 20);
-            await User.addPoints(req.user._id, -10);
-          }
-
-          await cacheDelPattern('incidents:nearby:*');
-          // Tell active clients to ghost the incident off their maps
-          req.io?.emit('update_incident', {
-            id: incident._id,
-            isActive: false,
-            isFake: true,
-            authorId: req.user ? req.user._id : null
-          });
-        } else {
-          // It's genuine! Update with rich AI data.
-          await Incident.findByIdAndUpdate(incident._id, {
-            aiConfidence: aiResult.confidence_score,
-            aiTags: aiResult.ai_tags,
-            riskScore: aiResult.risk_score,
-            riskLevel: aiResult.risk_level,
-            isSensitive: aiResult.is_sensitive,
-          });
-          req.io?.emit('update_incident', {
-            id: incident._id,
-            aiTags: aiResult.ai_tags,
-            riskLevel: aiResult.risk_level
-          });
-        }
+        await Incident.findByIdAndUpdate(incident._id, {
+          aiConfidence: null, aiTags: aiResult.ai_tags,
+          riskScore: aiResult.risk_score, riskLevel: aiResult.risk_level,
+          isSensitive: aiResult.is_sensitive,
+          'metadata.needsReview': aiResult.needs_review,
+          'metadata.assessmentSource': aiResult.assessment_source,
+        });
+        await emitIncident(req.io, 'update_incident', { id: incident._id, aiTags: aiResult.ai_tags, riskLevel: aiResult.risk_level }, incident.location);
       } catch (err) {
-        console.error('Background AI Verification Error:', err);
+        console.error('Background AI verification unavailable:', err.name);
       }
     })();
   } catch (err) {
-    console.error('Create incident error:', err);
+    if (err.code === 11000 && clientReportId) {
+      const existing = await Incident.findOne({ userId: req.user._id, clientReportId });
+      if (existing && existing.requestFingerprint === requestFingerprint) return res.json({ incident: existing.toJSON(), duplicate: true });
+      return res.status(409).json({ error: 'Conflicting report ID. Review before resubmitting.' });
+    }
+    console.error('Create incident error:', err.message);
     res.status(500).json({ error: 'Failed to create incident' });
   }
 };
@@ -175,7 +178,7 @@ const createIncident = async (req, res) => {
 const getNearby = async (req, res) => {
   try {
     const { lng, lat, radius = 10, category, severity, since } = req.query;
-    if (!lng || !lat) return res.status(400).json({ error: 'lng and lat required' });
+    if (!coordinates(lat, lng) || !Number.isFinite(Number(radius)) || Number(radius) < 1 || Number(radius) > 50) return res.status(400).json({ error: 'Valid coordinates and radius 1–50 km required' });
 
     const cacheKey = `incidents:nearby:${parseFloat(lng).toFixed(3)}:${parseFloat(lat).toFixed(3)}:${radius}:${category || ''}:${severity || ''}:${since || ''}`;
     const cached = await cacheGet(cacheKey);
@@ -206,7 +209,9 @@ const getAll = async (req, res) => {
     if (severity) filter.severity = { $gte: parseInt(severity) };
     if (city) filter.city = new RegExp(city, 'i');
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const pageNumber = Number(page), pageSize = Number(limit);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return res.status(400).json({ error: 'page must be positive and limit must be 1–100.' });
+    const skip = (pageNumber - 1) * pageSize;
     const [incidents, total] = await Promise.all([
       Incident.find(filter).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit))
         .populate('userId', 'name').lean()
@@ -242,7 +247,7 @@ const voteIncident = async (req, res) => {
 
     const result = await Incident.vote(req.params.id, req.user._id, voteType);
     await cacheDelPattern('incidents:nearby:*');
-    req.io?.emit('update_incident', { id: req.params.id, ...result });
+    await emitIncident(req.io, 'update_incident', { id: req.params.id, ...result });
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: 'Failed to vote' });
@@ -258,7 +263,7 @@ const deleteIncident = async (req, res) => {
     );
     if (!result) return res.status(404).json({ error: 'Incident not found or not yours' });
     await cacheDelPattern('incidents:nearby:*');
-    req.io?.emit('update_incident', { id: req.params.id, isActive: false });
+    await emitIncident(req.io, 'update_incident', { id: req.params.id, isActive: false }, result.location);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete incident' });
@@ -284,7 +289,7 @@ const confirmIncident = async (req, res) => {
   try {
     const result = await Incident.confirm(req.params.id, req.user._id);
     await cacheDelPattern('incidents:nearby:*');
-    req.io?.emit('update_incident', { id: req.params.id, confirmCount: result.confirmCount });
+    await emitIncident(req.io, 'update_incident', { id: req.params.id, confirmCount: result.confirmCount });
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: 'Failed to confirm incident' });

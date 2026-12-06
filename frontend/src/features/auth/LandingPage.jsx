@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from "react";
 import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion';
 import { Shield, Zap, Map, Users, AlertTriangle, ArrowRight, Activity, Sun, Moon } from 'lucide-react';
 import { InteractiveMarketGlobe } from '../../components/globe/globe';
@@ -12,7 +12,7 @@ import SettingsPanel from '../user/SettingsPanel';
 /* ── Animated counter ──────────────────────────────────── */
 function Counter({ end, suffix = '' }) {
   const [n, setN] = useState(0);
-  
+
   useEffect(() => {
     let current = 0;
     const step = end / 90;
@@ -25,10 +25,10 @@ function Counter({ end, suffix = '' }) {
         setN(Math.floor(current));
       }
     }, 22);
-    
+
     return () => clearInterval(t);
   }, [end]);
-  
+
   return <span>{n.toLocaleString()}{suffix}</span>;
 }
 
@@ -78,9 +78,9 @@ const STATS = [
 /* ── Main component ────────────────────────────────────── */
 export default function LandingPage({ onEnterApp }) {
   const [authOpen, setAuthOpen] = useState(false);
-  const { 
-    theme, toggleTheme, isAuthenticated, user, logout, 
-    setAnalyticsPanelOpen, setRoutingPanelOpen, setSosActive, 
+  const {
+    theme, toggleTheme, isAuthenticated, user, logout,
+    setAnalyticsPanelOpen, setRoutingPanelOpen, setSosActive,
     menuOpen, setMenuOpen, setMenuInitialTab,
     profilePanelOpen, setProfilePanelOpen,
     settingsPanelOpen, setSettingsPanelOpen
@@ -96,7 +96,7 @@ export default function LandingPage({ onEnterApp }) {
   };
 
   return (
-    <div className={`min-h-screen overflow-auto transition-colors duration-300 ${isDark ? 'bg-[#0B0F1A] text-white' : 'bg-[#F0F4F8] text-[#0F172A]'}`}>
+    <div className={`min-h-screen overflow-auto transition-colors duration-300 ${isDark ? 'bg-[#0B0F1A] text-foreground' : 'bg-[#F0F4F8] text-[#0F172A]'}`}>
 
       {/* ── Hero ────────────────────────────────────────── */}
       <section className="relative min-h-screen flex flex-col overflow-hidden">
@@ -124,7 +124,7 @@ export default function LandingPage({ onEnterApp }) {
             <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
               <Shield className="w-5 h-5 text-primary" />
             </div>
-            <span className={`font-bold text-lg tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
+            <span className={`font-bold text-lg tracking-tight ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
               GeoGuard
             </span>
           </div>
@@ -132,16 +132,16 @@ export default function LandingPage({ onEnterApp }) {
             <button
               onClick={toggleTheme}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200
-                ${isDark ? 'bg-white/8 hover:bg-white/12 text-white/70 border border-white/10' : 'bg-black/5 hover:bg-black/10 text-black/60 border border-black/10'}`}
+                ${isDark ? 'bg-foreground/8 hover:bg-foreground/12 text-foreground/70 border border-border/10' : 'bg-black/5 hover:bg-black/10 text-black/60 border border-black/10'}`}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             {isAuthenticated ? (
               <div className="flex items-center gap-3 ml-2">
-                <img 
-                  src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=random`} 
-                  alt="User" 
-                  className="w-8 h-8 rounded-full border border-white/20 cursor-pointer hover:border-primary/50 transition-colors" 
+                <img
+                  src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=random`}
+                  alt="User"
+                  className="w-8 h-8 rounded-full border border-border/20 cursor-pointer hover:border-primary/50 transition-colors"
                   onClick={() => setMenuOpen(true)}
                   title="Open Menu"
                 />
@@ -180,14 +180,14 @@ export default function LandingPage({ onEnterApp }) {
                 Real-Time Safety Intelligence
               </div>
 
-              <h1 className={`text-5xl md:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
+              <h1 className={`text-5xl md:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
                 Stay Safe.{' '}
                 <span className="bg-gradient-to-r from-primary to-accent-cyan bg-clip-text text-transparent">
                   Stay Ahead.
                 </span>
               </h1>
 
-              <p className={`text-lg leading-relaxed ${isDark ? 'text-white/55' : 'text-[#0F172A]/55'}`}>
+              <p className={`text-lg leading-relaxed ${isDark ? 'text-foreground/55' : 'text-[#0F172A]/55'}`}>
                 Real-time crowdsourced safety intelligence powered by community,
                 AI analysis, and live map visualization. Know what's happening
                 around you before it affects you.
@@ -198,7 +198,7 @@ export default function LandingPage({ onEnterApp }) {
                   Open Live Map <ArrowRight className="w-4 h-4" />
                 </Button>
                 {!isAuthenticated && (
-                  <Button variant={isDark ? 'secondary' : 'primary'} size="lg" onClick={() => setAuthOpen(true)} className={`min-w-44 ${!isDark ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg' : ''}`}>
+                  <Button variant={isDark ? 'secondary' : 'primary'} size="lg" onClick={() => setAuthOpen(true)} className={`min-w-44 ${!isDark ? 'bg-indigo-600 hover:bg-indigo-700 text-on-accent shadow-lg' : ''}`}>
                     Create Free Account
                   </Button>
                 )}
@@ -208,17 +208,17 @@ export default function LandingPage({ onEnterApp }) {
               <div className="flex items-center gap-6 pt-2">
                 {[{ v: '24K+', l: 'Users' }, { v: '340', l: 'Cities' }, { v: '3s', l: 'Response' }].map(({ v, l }) => (
                   <div key={l}>
-                    <div className={`text-xl font-black ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>{v}</div>
+                    <div className={`text-xl font-black ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>{v}</div>
                     <div className="micro-label mt-0.5">{l}</div>
                   </div>
                 ))}
-                <div className={`w-px h-8 ${isDark ? 'bg-white/10' : 'bg-black/10'}`} />
+                <div className={`w-px h-8 ${isDark ? 'bg-foreground/10' : 'bg-black/10'}`} />
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
                   </span>
-                  <span className={`text-xs font-semibold ${isDark ? 'text-white/60' : 'text-[#0F172A]/60'}`}>Live now</span>
+                  <span className={`text-xs font-semibold ${isDark ? 'text-foreground/60' : 'text-[#0F172A]/60'}`}>Live now</span>
                 </div>
               </div>
             </motion.div>
@@ -243,7 +243,7 @@ export default function LandingPage({ onEnterApp }) {
       </section>
 
       {/* ── Stats bar ───────────────────────────────────── */}
-      <section className={`relative py-14 px-6 ${isDark ? 'border-y border-white/8' : 'border-y border-black/8'}`}>
+      <section className={`relative py-14 px-6 ${isDark ? 'border-y border-border/8' : 'border-y border-black/8'}`}>
         <div className="gradient-divider absolute top-0 inset-x-0" />
         <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-10">
           {STATS.map((s, i) => (
@@ -255,7 +255,7 @@ export default function LandingPage({ onEnterApp }) {
               transition={{ delay: i * 0.08 }}
               className="text-center"
             >
-              <div className={`text-3xl md:text-4xl font-black mb-1 ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
+              <div className={`text-3xl md:text-4xl font-black mb-1 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
                 <Counter end={s.value} suffix={s.suffix} />
               </div>
               <div className="micro-label">{s.label}</div>
@@ -274,10 +274,10 @@ export default function LandingPage({ onEnterApp }) {
           className="text-center mb-14"
         >
           <div className="micro-label mb-3 text-primary">CAPABILITIES</div>
-          <h2 className={`text-4xl font-black mb-4 ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
+          <h2 className={`text-4xl font-black mb-4 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
             Everything you need to stay safe
           </h2>
-          <p className={`text-lg max-w-2xl mx-auto ${isDark ? 'text-white/50' : 'text-[#0F172A]/50'}`}>
+          <p className={`text-lg max-w-2xl mx-auto ${isDark ? 'text-foreground/65' : 'text-[#0F172A]/50'}`}>
             Built for communities, powered by real-time data and AI intelligence.
           </p>
         </motion.div>
@@ -296,7 +296,7 @@ export default function LandingPage({ onEnterApp }) {
               <TiltCard className="h-full">
                 <div className={`relative h-full p-6 rounded-2xl border transition-all duration-300 overflow-hidden group
                   ${isDark
-                    ? 'bg-white/[0.03] border-white/8 hover:border-white/15 hover:bg-white/[0.06]'
+                    ? 'bg-foreground/[0.03] border-border/8 hover:border-border/15 hover:bg-foreground/[0.06]'
                     : 'bg-white border-black/8 hover:border-black/15 hover:shadow-card-light'
                   }`}
                   style={{ '--accent-color': color }}
@@ -311,8 +311,8 @@ export default function LandingPage({ onEnterApp }) {
                   </div>
 
                   <div className="micro-label mb-2" style={{ color: `${color}cc` }}>{label}</div>
-                  <h3 className={`font-bold text-base mb-2 ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>{title}</h3>
-                  <p className={`text-sm leading-relaxed ${isDark ? 'text-white/50' : 'text-[#0F172A]/50'}`}>{desc}</p>
+                  <h3 className={`font-bold text-base mb-2 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>{title}</h3>
+                  <p className={`text-sm leading-relaxed ${isDark ? 'text-foreground/65' : 'text-[#0F172A]/50'}`}>{desc}</p>
                 </div>
               </TiltCard>
             </motion.div>
@@ -329,10 +329,10 @@ export default function LandingPage({ onEnterApp }) {
           className="space-y-6"
         >
           <div className="micro-label text-primary mb-4">GET STARTED</div>
-          <h2 className={`text-4xl font-black ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
+          <h2 className={`text-4xl font-black ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
             Start protecting your community today
           </h2>
-          <p className={isDark ? 'text-white/50' : 'text-[#0F172A]/50'}>
+          <p className={isDark ? 'text-foreground/65' : 'text-[#0F172A]/50'}>
             Join thousands of people making their neighborhoods safer together.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4 pt-2">
@@ -340,7 +340,7 @@ export default function LandingPage({ onEnterApp }) {
               Launch Map Now <ArrowRight className="w-5 h-5" />
             </Button>
             {!isAuthenticated && (
-              <Button variant={isDark ? 'secondary' : 'primary'} size="lg" onClick={() => setAuthOpen(true)} className={!isDark ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg' : ''}>
+              <Button variant={isDark ? 'secondary' : 'primary'} size="lg" onClick={() => setAuthOpen(true)} className={!isDark ? 'bg-indigo-600 hover:bg-indigo-700 text-on-accent shadow-lg' : ''}>
                 Create Free Account
               </Button>
             )}
@@ -349,10 +349,10 @@ export default function LandingPage({ onEnterApp }) {
       </section>
 
       {/* ── Footer ──────────────────────────────────────── */}
-      <footer className={`border-t py-8 px-6 text-center text-sm ${isDark ? 'border-white/8 text-white/30' : 'border-black/8 text-[#0F172A]/35'}`}>
+      <footer className={`border-t py-8 px-6 text-center text-sm ${isDark ? 'border-border/8 text-foreground/65' : 'border-black/8 text-[#0F172A]/35'}`}>
         <div className="flex items-center justify-center gap-2 mb-2">
           <Shield className="w-4 h-4 text-primary" />
-          <span className={`font-semibold ${isDark ? 'text-white/60' : 'text-[#0F172A]/60'}`}>GeoGuard</span>
+          <span className={`font-semibold ${isDark ? 'text-foreground/60' : 'text-[#0F172A]/60'}`}>GeoGuard</span>
         </div>
         <p>Real-Time Safety Intelligence Platform</p>
       </footer>

@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import AppDrawer from '../../components/ui/AppDrawer';
 import { X, LogOut, LogIn, Trophy, Settings, Shield, Bell, MapPin, ChevronRight, Star, Route, Lock } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import useAppStore from '../../store/useAppStore';
@@ -8,13 +8,13 @@ import { getInitials, colorFromString } from '../../utils/helpers';
 
 function NotificationItem({ n, onDismiss }) {
   return (
-    <div className="flex items-start gap-2 p-2 rounded-xl bg-white/4 border border-white/8">
+    <div className="flex items-start gap-2 p-2 rounded-xl bg-foreground/4 border border-border/8">
       <span className="text-base">{n.type === 'sos' ? '🚨' : n.type === 'incident' ? '⚠️' : 'ℹ️'}</span>
       <div className="flex-1 min-w-0">
-        <p className="text-white/90 text-xs font-semibold">{n.title}</p>
-        <p className="text-white/50 text-[10px] truncate">{n.message}</p>
+        <p className="text-foreground/90 text-xs font-semibold">{n.title}</p>
+        <p className="text-foreground/65 text-[10px] truncate">{n.message}</p>
       </div>
-      <button onClick={() => onDismiss(n.id)} className="text-white/30 hover:text-white/60">
+      <button onClick={() => onDismiss(n.id)} className="text-foreground/65 hover:text-foreground/60">
         <X className="w-3 h-3" />
       </button>
     </div>
@@ -26,7 +26,7 @@ export default function UserMenu({ open, onClose }) {
     user, isAuthenticated, logout,
     notifications, dismissNotification,
     setLeaderboardOpen, setRoutingPanelOpen, setAdminPanelOpen,
-    setProfilePanelOpen, setSettingsPanelOpen,
+    setProfilePanelOpen, setSettingsPanelOpen, openPanel,
     menuInitialTab, setMenuInitialTab,
   } = useAppStore();
   const [authOpen, setAuthOpen] = useState(false);
@@ -39,7 +39,7 @@ export default function UserMenu({ open, onClose }) {
     } else if (!open) {
       setActiveTab('menu');
     }
-  }, [open, menuInitialTab]);
+  }, [open, menuInitialTab, setMenuInitialTab]);
 
   const handleAction = (action) => {
     action();
@@ -56,50 +56,37 @@ export default function UserMenu({ open, onClose }) {
       ? [{ icon: Lock, label: 'Admin Panel', action: () => handleAction(() => setAdminPanelOpen(true)), highlight: true }]
       : []
     ),
+    { icon: MapPin, label: 'Safety packs & offline', action: () => handleAction(() => openPanel('safety')) },
+    { icon: Bell, label: 'Safety News', action: () => handleAction(() => openPanel('news')) },
+    { icon: Shield, label: 'AI Assistant', action: () => handleAction(() => openPanel('assistant')) },
+    { icon: Star, label: 'Analytics', action: () => handleAction(() => openPanel('analytics')) },
+    ...(isAuthenticated ? [{ icon: MapPin, label: 'Share My Location', action: () => handleAction(() => openPanel('share')) }] : []),
+    { icon: Settings, label: 'Map Filters', action: () => handleAction(() => openPanel('filters')) },
     { icon: Settings, label: 'Settings', action: () => handleAction(() => setSettingsPanelOpen(true)) },
   ];
 
   return (
     <>
-      <AnimatePresence>
-        {open && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.5 }}
-              exit={{ opacity: 0 }}
-              onClick={onClose}
-              className="fixed inset-0 bg-black z-40"
-            />
-
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-              className="fixed right-0 top-0 bottom-0 w-72 z-50 bg-surface/98 backdrop-blur-2xl border-l border-white/10 shadow-card flex flex-col"
-            >
+      <AppDrawer open={open} onClose={onClose} label="menu">
               {/* Header */}
-              <div className="p-5 border-b border-white/8 flex-shrink-0">
+              <div className="p-5 border-b border-border/8 flex-shrink-0">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-white font-bold">Menu</span>
-                  <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
+                  <span className="text-foreground font-bold">Menu</span>
+
                 </div>
 
                 {isAuthenticated ? (
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
                       <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-on-accent font-bold text-sm flex-shrink-0"
                         style={{ background: colorFromString(user?.name || '') }}
                       >
                         {getInitials(user?.name)}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-white font-semibold text-sm truncate">{user?.name}</p>
-                        <p className="text-white/40 text-xs truncate">{user?.email}</p>
+                        <p className="text-foreground font-semibold text-sm truncate">{user?.name}</p>
+                        <p className="text-foreground/65 text-xs truncate">{user?.email}</p>
                         <div className="flex items-center gap-2 mt-1">
                           <Star className="w-3 h-3 text-amber-400" />
                           <span className="text-amber-400 text-[10px] font-semibold">{user?.points || 0} pts</span>
@@ -117,25 +104,25 @@ export default function UserMenu({ open, onClose }) {
                     onClick={() => { setAuthOpen(true); }}
                     className="w-full flex items-center gap-3 p-3 bg-primary/10 border border-primary/25 rounded-xl hover:bg-primary/20 transition-all"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-                      <LogIn className="w-4 h-4 text-white/60" />
+                    <div className="flex items-center justify-center">
+                      <LogIn className="w-4 h-4 text-foreground/60" />
                     </div>
                     <div className="text-left">
-                      <p className="text-white text-sm font-semibold">Sign In</p>
-                      <p className="text-white/40 text-xs">Join the safety network</p>
+                      <p className="text-foreground text-sm font-semibold">Sign In</p>
+                      <p className="text-foreground/65 text-xs">Join the safety network</p>
                     </div>
                   </button>
                 )}
               </div>
 
               {/* Tabs */}
-              <div className="flex gap-1 p-3 border-b border-white/8 flex-shrink-0">
+              <div className="flex gap-1 p-3 border-b border-border/8 flex-shrink-0">
                 {['menu', 'notifications', ...(isAuthenticated ? ['badges'] : [])].map((t) => (
                   <button
                     key={t}
                     onClick={() => setActiveTab(t)}
                     className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 capitalize
-                      ${activeTab === t ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white/70'}`}
+                      ${activeTab === t ? 'bg-foreground/10 text-foreground' : 'text-foreground/65 hover:text-foreground/70'}`}
                   >
                     {t === 'notifications'
                       ? `Alerts${notifications.length > 0 ? ` (${notifications.length})` : ''}`
@@ -155,14 +142,14 @@ export default function UserMenu({ open, onClose }) {
                         className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all group
                           ${highlight
                             ? 'hover:bg-purple-500/10 border border-transparent hover:border-purple-500/20'
-                            : 'hover:bg-white/8'
+                            : 'hover:bg-foreground/8'
                           }`}
                       >
-                        <Icon className={`w-4 h-4 transition-colors ${highlight ? 'text-purple-400' : 'text-white/50 group-hover:text-white'}`} />
-                        <span className={`text-sm font-medium transition-colors ${highlight ? 'text-purple-400' : 'text-white/70 group-hover:text-white'}`}>
+                        <Icon className={`w-4 h-4 transition-colors ${highlight ? 'text-purple-400' : 'text-foreground/65 group-hover:text-foreground'}`} />
+                        <span className={`text-sm font-medium transition-colors ${highlight ? 'text-purple-400' : 'text-foreground/70 group-hover:text-foreground'}`}>
                           {label}
                         </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-white/20 ml-auto group-hover:text-white/50 transition-colors" />
+                        <ChevronRight className="w-3.5 h-3.5 text-foreground/65 ml-auto group-hover:text-foreground/65 transition-colors" />
                       </button>
                     ))}
 
@@ -185,7 +172,7 @@ export default function UserMenu({ open, onClose }) {
                         <NotificationItem key={n.id} n={n} onDismiss={dismissNotification} />
                       ))
                     ) : (
-                      <div className="py-10 text-center text-white/30 text-sm">
+                      <div className="py-10 text-center text-foreground/65 text-sm">
                         <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
                         No notifications
                       </div>
@@ -197,10 +184,7 @@ export default function UserMenu({ open, onClose }) {
                   <BadgesDisplay earnedBadges={user?.badges || []} />
                 )}
               </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      </AppDrawer>
 
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
     </>

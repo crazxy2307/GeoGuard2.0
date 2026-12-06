@@ -4,6 +4,7 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      opacity: { 4: '.04', 6: '.06', 8: '.08', 12: '.12', 15: '.15', 18: '.18', 35: '.35', 45: '.45', 55: '.55', 65: '.65', 85: '.85', 98: '.98' },
       colors: {
         // CSS-variable based — works with opacity modifiers (bg-surface/95)
         background: 'rgb(var(--bg) / <alpha-value>)',
@@ -11,11 +12,12 @@ export default {
         'surface-2': 'rgb(var(--surface-2) / <alpha-value>)',
         'surface-3': 'rgb(var(--surface-3) / <alpha-value>)',
         foreground: 'rgb(var(--fg) / <alpha-value>)',
+        'on-accent': 'rgb(255 255 255 / <alpha-value>)',
         border: 'rgb(var(--border-base) / <alpha-value>)',
         // Brand — static
         primary: {
-          DEFAULT: '#3B82F6',
-          glow: '#60A5FA',
+          DEFAULT: 'rgb(var(--primary) / <alpha-value>)',
+          glow: 'rgb(var(--primary-hover) / <alpha-value>)',
           dark: '#1D4ED8',
         },
         accent: {

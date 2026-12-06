@@ -1,13 +1,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { panelPatch, panelFlags } from '../domain/panels';
+import { retireSession } from '../services/offline/sessionPrivacy';
 
 const getId = (value) => (value ? String(value) : null);
 
 const useAppStore = create(
   persist(
-    (set) => ({
+    (set, get) => ({
       // Theme
       theme: "dark",
+      setTheme: (theme) => { if (theme === "dark" || theme === "light") set({ theme }); },
       toggleTheme: () =>
         set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
 
@@ -19,16 +22,22 @@ const useAppStore = create(
       user: null,
       token: null,
       isAuthenticated: false,
-      setAuth: (user, token) => set({ user, token, isAuthenticated: true }),
+      setAuth: (user, token) => { const current = get(); if (current.user && getId(current.user._id || current.user.id) !== getId(user._id || user.id)) retireSession(getId(current.user._id || current.user.id), current.token).catch(() => {}); set(s => ({ user, token, isAuthenticated: true,
+        emergencyContacts: String(s.user?._id || s.user?.id) === String(user?._id || user?.id) ? s.emergencyContacts : [],
+        userLocation: String(s.user?._id || s.user?.id) === String(user?._id || user?.id) ? s.userLocation : null,
+      })); },
       updateUser: (updates) =>
         set((s) => ({ user: { ...s.user, ...updates } })),
-      logout: () => set({ user: null, token: null, isAuthenticated: false }),
+      logout: () => { const current = get(); retireSession(getId(current.user?._id || current.user?.id), current.token).catch(() => {}); set({ ...panelPatch(), user: null, token: null, isAuthenticated: false, emergencyContacts: [],
+        userLocation: null, navigation: null, journeyActive: false, liveIncidents: [], recentlyCreated: [],
+        selectedIncident: null, incidentComments: {}, notifications: [], shareActive: false, shareToken: null,
+      }); },
 
       // Map state
       viewport: { lng: -74.006, lat: 40.7128, zoom: 12 },
       setViewport: (viewport) => set({ viewport }),
       selectedIncident: null,
-      setSelectedIncident: (incident) => set({ selectedIncident: incident }),
+      setSelectedIncident: (incident) => set(incident ? panelPatch('selectedIncident', incident) : { selectedIncident: null }),
       showHeatmap: false,
       toggleHeatmap: () => set((s) => ({ showHeatmap: !s.showHeatmap })),
       showSatellite: false,
@@ -51,27 +60,37 @@ const useAppStore = create(
 
       // AI assistant panel
       aiAssistantOpen: false,
-      setAiAssistantOpen: (open) => set({ aiAssistantOpen: open }),
+      setAiAssistantOpen: (open) => set(open ? panelPatch('aiAssistantOpen') : { aiAssistantOpen: false }),
 
+      openPanel: (target) => set(panelPatch(panelFlags[target])),
+      closePanels: () => set(panelPatch()),
+      sharePanelOpen: false,
+      setSharePanelOpen: (open) => set(open ? panelPatch('sharePanelOpen') : { sharePanelOpen: false }),
+      safetyToolsOpen: false,
+      setSafetyToolsOpen: (open) => set(open ? panelPatch('safetyToolsOpen') : { safetyToolsOpen: false }),
+      filterPanelOpen: false,
+      setFilterPanelOpen: (open) => set(open ? panelPatch('filterPanelOpen') : { filterPanelOpen: false }),
+      alertsPanelOpen: false,
+      setAlertsPanelOpen: (open) => set(open ? panelPatch('alertsPanelOpen') : { alertsPanelOpen: false }),
       // UI panels
       reportPanelOpen: false,
-      setReportPanelOpen: (open) => set({ reportPanelOpen: open }),
+      setReportPanelOpen: (open) => set(open ? panelPatch('reportPanelOpen') : { reportPanelOpen: false, pickingLocation: false }),
       analyticsPanelOpen: false,
-      setAnalyticsPanelOpen: (open) => set({ analyticsPanelOpen: open }),
+      setAnalyticsPanelOpen: (open) => set(open ? panelPatch('analyticsPanelOpen') : { analyticsPanelOpen: false }),
       routingPanelOpen: false,
-      setRoutingPanelOpen: (open) => set({ routingPanelOpen: open }),
+      setRoutingPanelOpen: (open) => set(open ? panelPatch('routingPanelOpen') : { routingPanelOpen: false }),
       adminPanelOpen: false,
-      setAdminPanelOpen: (open) => set({ adminPanelOpen: open }),
+      setAdminPanelOpen: (open) => set(open ? panelPatch('adminPanelOpen') : { adminPanelOpen: false }),
       settingsPanelOpen: false,
-      setSettingsPanelOpen: (open) => set({ settingsPanelOpen: open }),
+      setSettingsPanelOpen: (open) => set(open ? panelPatch('settingsPanelOpen') : { settingsPanelOpen: false }),
       leaderboardOpen: false,
-      setLeaderboardOpen: (open) => set({ leaderboardOpen: open }),
+      setLeaderboardOpen: (open) => set(open ? panelPatch('leaderboardOpen') : { leaderboardOpen: false }),
       sosActive: false,
       setSosActive: (active) => set({ sosActive: active }),
 
       // News panel
       newsPanelOpen: false,
-      setNewsPanelOpen: (open) => set({ newsPanelOpen: open }),
+      setNewsPanelOpen: (open) => set(open ? panelPatch('newsPanelOpen') : { newsPanelOpen: false }),
 
       // Location sharing
       shareActive: false,
@@ -84,7 +103,7 @@ const useAppStore = create(
 
       // Menu state (used by LandingPage to open specific tab)
       menuOpen: false,
-      setMenuOpen: (open) => set({ menuOpen: open }),
+      setMenuOpen: (open) => set(open ? panelPatch('menuOpen') : { menuOpen: false }),
       menuInitialTab: "menu",
       setMenuInitialTab: (tab) => set({ menuInitialTab: tab }),
 
@@ -304,7 +323,7 @@ const useAppStore = create(
 
       // Profile panel
       profilePanelOpen: false,
-      setProfilePanelOpen: (open) => set({ profilePanelOpen: open }),
+      setProfilePanelOpen: (open) => set(open ? panelPatch('profilePanelOpen') : { profilePanelOpen: false }),
 
       // Emergency contacts (persisted with user)
       emergencyContacts: [],

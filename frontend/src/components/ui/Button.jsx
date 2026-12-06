@@ -2,12 +2,12 @@ import { motion } from 'framer-motion';
 import { cn } from '../../utils/cn';
 
 const variants = {
-  primary:   'bg-primary hover:bg-primary-glow text-white shadow-glow-blue hover:shadow-[0_0_24px_rgba(59,130,246,0.5)]',
-  secondary: 'bg-white/10 hover:bg-white/[0.15] text-white border border-white/15 hover:border-white/25',
-  ghost:     'bg-transparent hover:bg-white/8 text-white/80 hover:text-white border border-transparent',
-  danger:    'bg-red-500/80 hover:bg-red-500 text-white shadow-glow-red',
-  success:   'bg-emerald-500/80 hover:bg-emerald-500 text-white',
-  glass:     'bg-white/5 backdrop-blur-xl border border-white/10 hover:bg-white/10 hover:border-white/20 text-white',
+  primary:   'bg-primary hover:bg-primary-glow text-on-accent shadow-glow-blue hover:shadow-[0_0_24px_rgba(59,130,246,0.5)]',
+  secondary: 'bg-foreground/10 hover:bg-foreground/[0.15] text-foreground border border-border/15 hover:border-border/25',
+  ghost:     'bg-transparent hover:bg-foreground/8 text-foreground/80 hover:text-foreground border border-transparent',
+  danger:    'bg-red-500/80 hover:bg-red-500 text-on-accent shadow-glow-red',
+  success:   'bg-emerald-500/80 hover:bg-emerald-500 text-on-accent',
+  glass:     'bg-foreground/5 backdrop-blur-xl border border-border/10 hover:bg-foreground/10 hover:border-border/20 text-foreground',
 };
 
 const sizes = {

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import MapView from '../../components/map/MapView';
 import MapControls from '../../components/map/MapControls';
 import TopBar from '../../components/overlays/TopBar';
@@ -17,31 +17,41 @@ import AdminPanel from '../admin/AdminPanel';
 import AiAssistant from '../ai/AiAssistant';
 import NewsPanel from '../news/NewsPanel';
 import SettingsPanel from '../user/SettingsPanel';
-import NotificationToast from '../../components/overlays/NotificationToast';
 import { useNearbyIncidents } from '../../hooks/useIncidents';
 import { useSocket } from '../../hooks/useSocket';
 import useAppStore from '../../store/useAppStore';
+import { activePanel } from '../../domain/panels';
+
+import MobileNavigation from '../../components/mobile/MobileNavigation';
+import NearbySheet from '../../components/mobile/NearbySheet';
+import SafetyTools from '../../components/safety/SafetyTools';
+import SafetyRuntime from '../../components/safety/SafetyRuntime';
+import ConnectionStatus from '../../components/safety/ConnectionStatus';
+import EmergencyDialog from '../../components/safety/EmergencyDialog';
 
 export default function MapDashboard() {
   const mapRef = useRef(null);
+  const section = useAppStore(activePanel);
+  const alertsOpen = useAppStore(s => s.alertsPanelOpen), setAlertsOpen = useAppStore(s => s.setAlertsPanelOpen);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
 
   useNearbyIncidents();
   useSocket();
 
   const {
-    sosActive, leaderboardOpen, setLeaderboardOpen, adminPanelOpen, setAdminPanelOpen, user,
+    leaderboardOpen, setLeaderboardOpen, adminPanelOpen, setAdminPanelOpen, user,
     aiAssistantOpen, setAiAssistantOpen, profilePanelOpen, setProfilePanelOpen,
     newsPanelOpen, setNewsPanelOpen,
     settingsPanelOpen, setSettingsPanelOpen,
     clearNavigation, setJourneyCompleted,
     menuOpen, setMenuOpen,
-    selectedIncident, setSelectedIncident,
+    setSelectedIncident,
   } = useAppStore();
 
   const handleIncidentClick = useCallback((incident) => {
     setSelectedIncident(incident);
     // Fly to the incident location
-    if (mapRef.current && incident.lng && incident.lat) {
+    if (mapRef.current && Number.isFinite(incident.lng) && Number.isFinite(incident.lat)) {
       mapRef.current.flyTo({
         center: [incident.lng, incident.lat],
         zoom: 15,
@@ -49,26 +59,18 @@ export default function MapDashboard() {
         essential: true,
       });
     }
-  }, []);
+  }, [setSelectedIncident]);
 
   const handleStopJourney = useCallback(() => {
     clearNavigation();
     setJourneyCompleted(false);
-  }, []);
+  }, [clearNavigation, setJourneyCompleted]);
 
   return (
-    <div className="relative w-full h-full overflow-hidden" style={{ backgroundColor: '#0B0F1A' }}>
-      {/* SOS overlay */}
-      {sosActive && (
-        <div className="absolute inset-0 z-10 pointer-events-none">
-          <div className="absolute inset-0 border-4 border-red-500 animate-pulse" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-red-500/20 backdrop-blur border-2 border-red-500 rounded-2xl px-8 py-4 text-center">
-            <div className="text-red-400 font-black text-2xl animate-pulse">🚨 SOS ACTIVE</div>
-            <div className="text-white/70 text-sm mt-1">Emergency broadcast sent to nearby users</div>
-          </div>
-        </div>
-      )}
-
+    <div data-panel={section} className="map-dashboard relative w-full h-full overflow-hidden" style={{ backgroundColor: 'rgb(var(--bg))' }}>
+      <SafetyRuntime />
+      <ConnectionStatus />
+      <SafetyTools key={user?._id || user?.id || 'guest'} />
       {/* Map — pass ref so RoutingPanel can draw on it */}
       <MapView onIncidentClick={handleIncidentClick} mapRef={mapRef} />
 
@@ -77,16 +79,16 @@ export default function MapDashboard() {
         <div className="pointer-events-auto"><TopBar onMenuOpen={() => setMenuOpen(true)} /></div>
         <div className="pointer-events-auto"><NavigationHUD onStop={handleStopJourney} /></div>
         <div className="pointer-events-auto"><IncidentFeed onIncidentClick={handleIncidentClick} /></div>
-        <div className="pointer-events-auto">
-          <IncidentDetailPanel onClose={() => setSelectedIncident(null)} />
-        </div>
-        <div className="pointer-events-auto"><FilterPanel /></div>
         <div className="pointer-events-auto"><MapControls /></div>
-        <div className="pointer-events-auto"><BottomBar /></div>
+        <div className="pointer-events-auto desktop-only"><BottomBar onEmergency={() => { useAppStore.getState().closePanels(); setEmergencyOpen(true); }} /></div>
       </div>
-
+      <IncidentDetailPanel onClose={() => setSelectedIncident(null)} />
+      <FilterPanel />
+      <NearbySheet alertsOpen={alertsOpen} onClose={() => setAlertsOpen(false)} onIncidentClick={handleIncidentClick} />
+      <MobileNavigation alertsOpen={alertsOpen} setAlertsOpen={setAlertsOpen} openEmergency={() => { useAppStore.getState().closePanels(); setEmergencyOpen(true); }} />
+      <EmergencyDialog key={user?._id || user?.id || 'guest'} open={emergencyOpen} onClose={() => setEmergencyOpen(false)} />
       {/* Panels & modals */}
-      <ReportPanel />
+      <ReportPanel key={user?._id || user?.id || 'guest'} />
       <AnalyticsPanel />
       <RoutingPanel mapRef={mapRef} />
       <UserMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
@@ -98,7 +100,6 @@ export default function MapDashboard() {
       <AiAssistant open={aiAssistantOpen} onClose={() => setAiAssistantOpen(false)} />
       <NewsPanel open={newsPanelOpen} onClose={() => setNewsPanelOpen(false)} />
       <SettingsPanel open={settingsPanelOpen} onClose={() => setSettingsPanelOpen(false)} />
-      <NotificationToast />
     </div>
   );
 }

@@ -30,7 +30,7 @@ export default function NotificationToast() {
   const cfg = toast ? (TYPE_CFG[toast.type] || TYPE_CFG.default) : null;
 
   return (
-    <div className="absolute top-20 right-4 z-50 w-80 pointer-events-auto">
+    <div className="notification-stack absolute top-20 right-4 z-50 w-80 pointer-events-auto">
       <AnimatePresence>
         {toast && cfg && (
           <motion.div
@@ -48,12 +48,12 @@ export default function NotificationToast() {
               <cfg.Icon className="w-4 h-4" style={{ color: cfg.color }} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-white text-xs font-semibold leading-tight">{toast.title}</p>
-              <p className="text-white/50 text-[10px] mt-0.5 truncate">{toast.message}</p>
+              <p className="text-foreground text-xs font-semibold leading-tight">{toast.title}</p>
+              <p className="text-foreground/65 text-[10px] mt-0.5 truncate">{toast.message}</p>
             </div>
             <button
               onClick={() => setToast(null)}
-              className="text-white/30 hover:text-white/70 transition-colors flex-shrink-0 mt-0.5"
+              className="text-foreground/65 hover:text-foreground/70 transition-colors flex-shrink-0 mt-0.5"
             >
               <X className="w-3.5 h-3.5" />
             </button>

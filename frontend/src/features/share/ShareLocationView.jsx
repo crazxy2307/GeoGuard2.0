@@ -4,14 +4,10 @@ import { motion } from 'framer-motion';
 import { MapPin, Clock, ExternalLink, WifiOff, Shield } from 'lucide-react';
 import { shareApi } from '../../services/api';
 import { initSocket } from '../../services/socket';
+import useAppStore from '../../store/useAppStore';
+import { mapStyleFor } from '../../domain/mapStyle';
 
 mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN || 'pk.demo';
-
-const FALLBACK_STYLE = {
-  version: 8,
-  sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0B0F1A' } }],
-};
 
 function timeAgoShort(iso) {
   if (!iso) return 'unknown';
@@ -22,13 +18,14 @@ function timeAgoShort(iso) {
 }
 
 export default function ShareLocationView({ token }) {
+  const theme = useAppStore(s => s.theme);
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
   const [session, setSession] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [error, setError] = useState('');
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
 
   // Refresh "X ago" label every 5 seconds
   useEffect(() => {
@@ -52,7 +49,7 @@ export default function ShareLocationView({ token }) {
     if (!session || !mapContainer.current || mapRef.current) return;
 
     const token = import.meta.env.VITE_MAPBOX_TOKEN;
-    const style = (token && token !== 'pk.demo') ? 'mapbox://styles/mapbox/dark-v11' : FALLBACK_STYLE;
+    const style = mapStyleFor({ theme, token });
 
     mapRef.current = new mapboxgl.Map({
       container: mapContainer.current,
@@ -85,7 +82,7 @@ export default function ShareLocationView({ token }) {
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, [session]);
+  }, [session, theme]);
 
   // Socket: live position updates
   useEffect(() => {
@@ -126,8 +123,8 @@ export default function ShareLocationView({ token }) {
           <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/25 flex items-center justify-center mx-auto">
             <WifiOff className="w-6 h-6 text-red-400" />
           </div>
-          <h2 className="text-white font-bold text-lg">Link Unavailable</h2>
-          <p className="text-white/50 text-sm">{error}</p>
+          <h2 className="text-foreground font-bold text-lg">Link Unavailable</h2>
+          <p className="text-foreground/65 text-sm">{error}</p>
         </motion.div>
       </div>
     );
@@ -151,17 +148,17 @@ export default function ShareLocationView({ token }) {
         animate={{ y: 0, opacity: 1 }}
         className="absolute top-0 left-0 right-0 z-10 p-4"
       >
-        <div className="bg-surface/95 backdrop-blur-2xl border border-white/10 rounded-2xl px-4 py-3 shadow-card flex items-center gap-3 max-w-sm mx-auto">
+        <div className="bg-surface/95 backdrop-blur-2xl border border-border/10 rounded-2xl px-4 py-3 shadow-card flex items-center gap-3 max-w-sm mx-auto">
           <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
             <Shield className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-white font-semibold text-sm truncate">{session.name} is sharing their location</p>
+            <p className="text-foreground font-semibold text-sm truncate">{session.name} is sharing their location</p>
             {session.message && (
-              <p className="text-white/50 text-xs truncate">{session.message}</p>
+              <p className="text-foreground/65 text-xs truncate">{session.message}</p>
             )}
           </div>
-          <div className="flex items-center gap-1 text-white/30 text-[10px] flex-shrink-0">
+          <div className="flex items-center gap-1 text-foreground/65 text-[10px] flex-shrink-0">
             <Clock className="w-3 h-3" />
             <span>{timeAgoShort(lastUpdated)}</span>
           </div>
@@ -177,9 +174,9 @@ export default function ShareLocationView({ token }) {
         animate={{ y: 0, opacity: 1 }}
         className="absolute bottom-0 left-0 right-0 z-10 p-4"
       >
-        <div className="bg-surface/95 backdrop-blur-2xl border border-white/10 rounded-2xl px-4 py-3 shadow-card flex items-center gap-3 max-w-sm mx-auto">
+        <div className="bg-surface/95 backdrop-blur-2xl border border-border/10 rounded-2xl px-4 py-3 shadow-card flex items-center gap-3 max-w-sm mx-auto">
           <MapPin className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-          <span className="text-white/60 text-xs font-mono flex-1 truncate">
+          <span className="text-foreground/60 text-xs font-mono flex-1 truncate">
             {session.lat.toFixed(5)}, {session.lng.toFixed(5)}
           </span>
           <a

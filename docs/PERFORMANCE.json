@@ -1,0 +1,8 @@
+{
+  "measuredOn": "2026-12-05",
+  "conditions": "One unthrottled headless Chromium 1440x900 run on localhost; mocked API; no Mapbox token; new browser profile; service worker initialization may be concurrent. Not a physical mobile benchmark or Lighthouse score.",
+  "domContentLoadedMs": 789,
+  "safetyToolsVisibleMs": 2183,
+  "observedResourceRequests": 12,
+  "observedScriptTransferBytes": 134884
+}

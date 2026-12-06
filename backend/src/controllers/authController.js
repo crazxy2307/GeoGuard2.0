@@ -25,7 +25,7 @@ const sendVerification = async (req, res) => {
     const existing = await User.findOne({ email });
     if (existing) return res.status(409).json({ error: 'Email already registered' });
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = require('node:crypto').randomInt(100000, 1000000).toString();
     const { cacheSet } = require('../config/redis');
     await cacheSet(`otp:${email}`, otp, 600); // 10 minutes
 
@@ -110,10 +110,6 @@ const me = async (req, res) => {
   }
 };
 
-const googleCallback = (req, res) => {
-  const token = generateToken(req.user._id);
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-  res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
-};
+const googleCallback = require('../services/oauthFlow').finishOAuth;
 
 module.exports = { register, login, me, googleCallback, registerValidation, loginValidation, sendVerification };

@@ -1,6 +1,6 @@
+import AppDrawer from '../../components/ui/AppDrawer';
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Camera, Shield, Star, MapPin, Phone, Plus, Trash2, Award, BarChart2, User as UserIcon } from 'lucide-react';
+import { Camera, Shield, Star, Phone, Plus, Trash2, Award, BarChart2, User as UserIcon } from "lucide-react";
 import useAppStore from '../../store/useAppStore';
 import { usersApi } from '../../services/api';
 import { getInitials, colorFromString } from '../../utils/helpers';
@@ -37,33 +37,19 @@ export default function ProfilePanel({ open, onClose }) {
   const accuracy = user.accuracy || user.accuracyRate || 85;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
-          />
-          <motion.div
-            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-            className="fixed right-0 top-0 bottom-0 w-80 z-50 bg-surface/98 backdrop-blur-2xl border-l border-white/10 shadow-card flex flex-col"
-          >
+    <AppDrawer open={open} onClose={onClose} label="profile">
             {/* Header */}
-            <div className="p-5 border-b border-white/8 flex-shrink-0">
+            <div className="p-5 border-b border-border/8 flex-shrink-0">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-white font-bold">Profile</h2>
-                <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
-                  <X className="w-5 h-5" />
-                </button>
+                <h2 className="text-foreground font-bold">Profile</h2>
+
               </div>
 
               {/* Avatar & Name */}
               <div className="flex items-center gap-4">
                 <div className="relative group">
                   <div
-                    className="w-16 h-16 rounded-2xl flex items-center justify-center text-white font-bold text-lg overflow-hidden"
+                    className="w-16 h-16 rounded-2xl flex items-center justify-center text-on-accent font-bold text-lg overflow-hidden"
                     style={{ background: user.avatarUrl ? 'transparent' : colorFromString(user.name || '') }}
                   >
                     {user.avatarUrl ? (
@@ -73,18 +59,18 @@ export default function ProfilePanel({ open, onClose }) {
                     )}
                   </div>
                   <label className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                    <Camera className="w-5 h-5 text-white" />
+                    <Camera className="w-5 h-5 text-foreground" />
                     <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
                   </label>
                   {uploading && (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-2xl">
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <div className="w-5 h-5 border-2 border-border/30 border-t-white rounded-full animate-spin" />
                     </div>
                   )}
                 </div>
                 <div>
-                  <p className="text-white font-bold text-base">{user.name}</p>
-                  <p className="text-white/40 text-xs">{user.email}</p>
+                  <p className="text-foreground font-bold text-base">{user.name}</p>
+                  <p className="text-foreground/65 text-xs">{user.email}</p>
                   <div className="flex items-center gap-1 mt-1">
                     <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 font-semibold capitalize">
                       {user.role || 'user'}
@@ -95,31 +81,31 @@ export default function ProfilePanel({ open, onClose }) {
             </div>
 
             {/* Stats */}
-            <div className="p-4 border-b border-white/8 grid grid-cols-3 gap-2 flex-shrink-0">
-              <div className="text-center p-2 bg-white/4 rounded-xl">
+            <div className="p-4 border-b border-border/8 grid grid-cols-3 gap-2 flex-shrink-0">
+              <div className="text-center p-2 bg-foreground/4 rounded-xl">
                 <Shield className="w-4 h-4 text-primary mx-auto mb-1" />
-                <p className="text-white font-bold text-sm">{user.trustScore || 100}</p>
-                <p className="text-white/40 text-[9px]">Trust Score</p>
+                <p className="text-foreground font-bold text-sm">{user.trustScore || 100}</p>
+                <p className="text-foreground/65 text-[9px]">Trust Score</p>
               </div>
-              <div className="text-center p-2 bg-white/4 rounded-xl">
+              <div className="text-center p-2 bg-foreground/4 rounded-xl">
                 <BarChart2 className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
-                <p className="text-white font-bold text-sm">{reportCount}</p>
-                <p className="text-white/40 text-[9px]">Reports</p>
+                <p className="text-foreground font-bold text-sm">{reportCount}</p>
+                <p className="text-foreground/65 text-[9px]">Reports</p>
               </div>
-              <div className="text-center p-2 bg-white/4 rounded-xl">
+              <div className="text-center p-2 bg-foreground/4 rounded-xl">
                 <Award className="w-4 h-4 text-amber-400 mx-auto mb-1" />
-                <p className="text-white font-bold text-sm">{accuracy}%</p>
-                <p className="text-white/40 text-[9px]">Accuracy</p>
+                <p className="text-foreground font-bold text-sm">{accuracy}%</p>
+                <p className="text-foreground/65 text-[9px]">Accuracy</p>
               </div>
             </div>
 
             {/* Scrollable content */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin">
               {/* Points & Badges */}
-              <div className="bg-white/4 rounded-xl p-3">
+              <div className="bg-foreground/4 rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-2">
                   <Star className="w-4 h-4 text-amber-400" />
-                  <span className="text-white text-xs font-semibold">{user.points || 0} Points</span>
+                  <span className="text-foreground text-xs font-semibold">{user.points || 0} Points</span>
                 </div>
                 {(user.badges?.length > 0) && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
@@ -136,23 +122,23 @@ export default function ProfilePanel({ open, onClose }) {
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <Phone className="w-4 h-4 text-red-400" />
-                  <span className="text-white text-xs font-bold uppercase tracking-wider">Emergency Contacts</span>
+                  <span className="text-foreground text-xs font-bold uppercase tracking-wider">Emergency Contacts</span>
                 </div>
 
                 {emergencyContacts.length > 0 ? (
                   <div className="space-y-2 mb-3">
                     {emergencyContacts.map((c, i) => (
-                      <div key={c.id || i} className="flex items-center gap-2 p-2.5 bg-white/4 rounded-xl border border-white/8">
+                      <div key={c.id || i} className="flex items-center gap-2 p-2.5 bg-foreground/4 rounded-xl border border-border/8">
                         <div className="w-8 h-8 rounded-lg bg-red-500/15 border border-red-500/30 flex items-center justify-center flex-shrink-0">
                           <UserIcon className="w-3.5 h-3.5 text-red-400" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-white text-xs font-semibold truncate">{c.name}</p>
-                          <p className="text-white/40 text-[10px]">{c.phone}</p>
+                          <p className="text-foreground text-xs font-semibold truncate">{c.name}</p>
+                          <p className="text-foreground/65 text-[10px]">{c.phone}</p>
                         </div>
                         <button
                           onClick={() => removeEmergencyContact(i)}
-                          className="text-white/30 hover:text-red-400 transition-colors"
+                          className="text-foreground/65 hover:text-red-400 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -160,7 +146,7 @@ export default function ProfilePanel({ open, onClose }) {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-white/30 text-xs mb-3">No emergency contacts added yet</p>
+                  <p className="text-foreground/65 text-xs mb-3">No emergency contacts added yet</p>
                 )}
 
                 {/* Add contact form */}
@@ -187,9 +173,6 @@ export default function ProfilePanel({ open, onClose }) {
                 </div>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </AppDrawer>
   );
 }

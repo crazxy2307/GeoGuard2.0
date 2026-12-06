@@ -1,6 +1,7 @@
 const Incident = require('../models/incident');
 const User = require('../models/user');
 const SosAlert = require('../models/sosAlert');
+const { emitIncident } = require('../sockets/incidentEvents');
 
 const getIncidents = async (req, res) => {
   try {
@@ -38,7 +39,7 @@ const verifyIncident = async (req, res) => {
       { new: true }
     );
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
-    req.io?.emit('update_incident', { id: incident._id, isVerified: true });
+    await emitIncident(req.io, 'update_incident', { id: incident._id, isVerified: true }, incident.location);
     res.json({ incident });
   } catch (err) {
     res.status(500).json({ error: 'Failed to verify incident' });
@@ -51,7 +52,7 @@ const toggleIncidentActive = async (req, res) => {
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
     incident.isActive = !incident.isActive;
     await incident.save();
-    req.io?.emit('update_incident', { id: incident._id, isActive: incident.isActive });
+    await emitIncident(req.io, 'update_incident', { id: incident._id, isActive: incident.isActive }, incident.location);
     res.json({ id: incident._id, isActive: incident.isActive });
   } catch (err) {
     res.status(500).json({ error: 'Failed to update incident' });
@@ -111,7 +112,7 @@ const deleteIncident = async (req, res) => {
   try {
     const incident = await Incident.findByIdAndDelete(req.params.id);
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
-    req.io?.emit('update_incident', { id: req.params.id, isActive: false, deleted: true });
+    await emitIncident(req.io, 'update_incident', { id: req.params.id, isActive: false, deleted: true }, incident.location);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete incident' });

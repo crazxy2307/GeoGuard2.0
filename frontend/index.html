@@ -6,12 +6,23 @@
   <head>
     <!-- Character encoding for UTF-8 -->
     <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
     <!-- Favicon link -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Viewport meta for responsive design -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Theme color for mobile browsers -->
     <meta name="theme-color" content="#0B0F1A" />
+    <script>
+      // Apply the saved choice before the application paints, including standalone launch.
+      try {
+        const theme = JSON.parse(localStorage.getItem('geoguard-store'))?.state?.theme === 'light' ? 'light' : 'dark';
+        document.documentElement.className = theme;
+        document.documentElement.style.colorScheme = theme;
+        document.documentElement.style.setProperty('--bg', theme === 'light' ? '240 244 248' : '11 15 26');
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#F0F4F8' : '#0B0F1A';
+      } catch { /* Storage may be disabled; retain the default dark appearance. */ }
+    </script>
     <!-- Page description -->
     <meta
       name="description"
@@ -19,6 +30,9 @@
     />
     <!-- Page title -->
     <title>GeoGuard</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- Preconnect to Google Fonts for faster loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,11 +41,7 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <!-- Mapbox GL CSS for map styling -->
-    <link
-      href="https://api.mapbox.com/mapbox-gl-js/v3.1.2/mapbox-gl.css"
-      rel="stylesheet"
-    />
+    <!-- Map styles are bundled locally for offline startup. -->
     <!-- Inline styles for global CSS reset and theming -->
     <style>
       /* CSS reset and box-sizing */
@@ -47,7 +57,7 @@
         height: 100%;
         width: 100%;
         overflow: hidden;
-        background-color: #0b0f1a;
+        background-color: rgb(var(--bg, 11 15 26));
         font-family: "Geist", "Inter", system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }

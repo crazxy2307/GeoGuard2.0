@@ -1,7 +1,10 @@
 const nodemailer = require('nodemailer');
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+const dashboardUrl = () => { try { const url = new URL(process.env.FRONTEND_URL || 'http://localhost:5173'); return ['https:', 'http:'].includes(url.protocol) ? escapeHtml(url.href) : 'http://localhost:5173'; } catch { return 'http://localhost:5173'; } };
 
 const createTransporter = () => {
   return nodemailer.createTransport({
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: process.env.SMTP_PORT || 587,
     secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
@@ -15,13 +18,13 @@ const createTransporter = () => {
 /**
  * Send a welcome email when a user registers for the first time.
  */
-const sendWelcomeEmail = async (toEmail, name) => {
+const sendWelcomeEmail = async (toEmail, name, { transport = createTransporter } = {}) => {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     console.warn('SMTP credentials not configured. Skipping welcome email.');
     return;
   }
 
-  const transporter = createTransporter();
+  const transporter = transport();
 
   const mailOptions = {
     from: `"GeoGuard Security" <${process.env.SMTP_USER}>`,
@@ -37,7 +40,7 @@ const sendWelcomeEmail = async (toEmail, name) => {
 
         <!-- Body -->
         <div style="padding: 36px 30px;">
-          <h2 style="color: #f1f5f9; margin: 0 0 16px; font-size: 22px;">Welcome aboard, ${name}! 👋</h2>
+          <h2 style="color: #f1f5f9; margin: 0 0 16px; font-size: 22px;">Welcome aboard, ${escapeHtml(name)}! 👋</h2>
           <p style="color: #94a3b8; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">
             Thank you for joining our community. With GeoGuard, you're now part of a network that keeps people safe in real-time.
           </p>
@@ -46,14 +49,14 @@ const sendWelcomeEmail = async (toEmail, name) => {
             <p style="color: #e2e8f0; font-size: 14px; font-weight: 600; margin: 0 0 12px;">Here's what you can do:</p>
             <table style="width: 100%;">
               <tr><td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">📍 Track incidents happening around you in real-time</td></tr>
-              <tr><td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">🗺️ Navigate using the safest routes</td></tr>
-              <tr><td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">🚨 Trigger SOS alerts to notify nearby users & contacts</td></tr>
+              <tr><td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">🗺️ Compare routes with available incident information</td></tr>
+              <tr><td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">🚨 Request private messages to your trusted contacts</td></tr>
               <tr><td style="padding: 6px 0; color: #94a3b8; font-size: 14px;">📰 Stay updated with local safety news</td></tr>
             </table>
           </div>
 
           <div style="text-align: center; margin: 28px 0;">
-            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}" style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.3px;">Open GeoGuard Dashboard</a>
+            <a href="${dashboardUrl()}" style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.3px;">Open GeoGuard Dashboard</a>
           </div>
         </div>
 
@@ -67,7 +70,7 @@ const sendWelcomeEmail = async (toEmail, name) => {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`Welcome email sent to ${toEmail}`);
+    console.log('Welcome email accepted by SMTP.');
   } catch (error) {
     console.error('Error sending welcome email:', error.message);
   }
@@ -76,13 +79,13 @@ const sendWelcomeEmail = async (toEmail, name) => {
 /**
  * Send a welcome-back email when an existing user logs in.
  */
-const sendLoginEmail = async (toEmail, name) => {
+const sendLoginEmail = async (toEmail, name, { transport = createTransporter } = {}) => {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     console.warn('SMTP credentials not configured. Skipping login email.');
     return;
   }
 
-  const transporter = createTransporter();
+  const transporter = transport();
 
   const now = new Date();
   const loginTime = now.toLocaleString('en-IN', {
@@ -105,7 +108,7 @@ const sendLoginEmail = async (toEmail, name) => {
 
         <!-- Body -->
         <div style="padding: 36px 30px;">
-          <h2 style="color: #f1f5f9; margin: 0 0 16px; font-size: 22px;">Welcome back, ${name}! 🎉</h2>
+          <h2 style="color: #f1f5f9; margin: 0 0 16px; font-size: 22px;">Welcome back, ${escapeHtml(name)}! 🎉</h2>
           <p style="color: #94a3b8; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">
             We noticed a new login to your GeoGuard account. Here are the details:
           </p>
@@ -118,7 +121,7 @@ const sendLoginEmail = async (toEmail, name) => {
               </tr>
               <tr>
                 <td style="padding: 8px 0; color: #64748b; font-size: 13px;">📧 Account</td>
-                <td style="padding: 8px 0; color: #e2e8f0; font-size: 14px; font-weight: 500;">${toEmail}</td>
+                <td style="padding: 8px 0; color: #e2e8f0; font-size: 14px; font-weight: 500;">${escapeHtml(toEmail)}</td>
               </tr>
             </table>
           </div>
@@ -128,7 +131,7 @@ const sendLoginEmail = async (toEmail, name) => {
           </p>
 
           <div style="text-align: center; margin: 28px 0;">
-            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #3b82f6); color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.3px;">Go to Dashboard</a>
+            <a href="${dashboardUrl()}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #3b82f6); color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.3px;">Go to Dashboard</a>
           </div>
         </div>
 
@@ -143,7 +146,7 @@ const sendLoginEmail = async (toEmail, name) => {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`Login welcome email sent to ${toEmail}`);
+    console.log('Login email accepted by SMTP.');
   } catch (error) {
     console.error('Error sending login email:', error.message);
   }
@@ -152,13 +155,13 @@ const sendLoginEmail = async (toEmail, name) => {
 /**
  * Send an OTP verification email for account registration.
  */
-const sendVerificationEmail = async (toEmail, otp) => {
+const sendVerificationEmail = async (toEmail, otp, { transport = createTransporter } = {}) => {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     console.warn('SMTP credentials not configured. Skipping verification email.');
     return;
   }
 
-  const transporter = createTransporter();
+  const transporter = transport();
 
   const mailOptions = {
     from: `"GeoGuard Security" <${process.env.SMTP_USER}>`,
@@ -181,7 +184,7 @@ const sendVerificationEmail = async (toEmail, otp) => {
 
           <div style="text-align: center; margin: 32px 0;">
             <div style="display: inline-block; background: rgba(245,158,11,0.1); border: 2px dashed rgba(245,158,11,0.5); padding: 16px 32px; border-radius: 12px;">
-              <span style="color: #f59e0b; font-size: 32px; font-weight: 800; letter-spacing: 6px;">${otp}</span>
+              <span style="color: #f59e0b; font-size: 32px; font-weight: 800; letter-spacing: 6px;">${escapeHtml(otp)}</span>
             </div>
           </div>
 
@@ -200,7 +203,7 @@ const sendVerificationEmail = async (toEmail, otp) => {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`Verification email sent to ${toEmail}`);
+    console.log('Verification email accepted by SMTP.');
   } catch (error) {
     console.error('Error sending verification email:', error.message);
     throw error;

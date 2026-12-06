@@ -1,15 +1,10 @@
 import axios from 'axios';
 import useAppStore from '../store/useAppStore';
+import { recordRequest } from './network';
+import useSafetyStore from '../store/useSafetyStore';
+import { ownerOf } from './offline/identity';
   
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-const CALLING_AGENT_BASE = import.meta.env.VITE_CALLING_AGENT_URL || 'http://localhost:8000';
-
-const callingAgentApi = axios.create({
-  baseURL: `${CALLING_AGENT_BASE}/api/v1`,
-});
-
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '').replace(/\/$/, '');
 const api = axios.create({
   baseURL: `${API_BASE}/api`,
   headers: { 'Content-Type': 'application/json' },
@@ -17,14 +12,19 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  if (config.owner && config.owner !== ownerOf(useAppStore.getState().user)) throw new Error('Account changed; request cancelled.');
+  const safety = useSafetyStore.getState();
+  const low = safety.lowData === 'on' || safety.lowData === 'auto' && ['weak', 'intermittent', 'offline', 'unreachable'].includes(safety.quality);
+  if (low && /^\/(prediction|news|chat)\b|\/analytics/.test(config.url)) return Promise.reject(new Error('Nonessential request paused in low-data mode.'));
+  config.requestStarted = performance.now();
   const token = useAppStore.getState().token;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => response.data,
-  (error) => Promise.reject(error)
+  (response) => { recordRequest(true, performance.now() - response.config.requestStarted); return response.data; },
+  (error) => { if (error.config?.requestStarted != null) recordRequest(!!error.response && error.response.status < 500, performance.now() - error.config.requestStarted); return Promise.reject(error); }
 );
 
 // Auth
@@ -33,14 +33,16 @@ export const authApi = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
   me: () => api.get('/auth/me'),
+  exchangeOAuth: (code) => api.post('/auth/oauth/exchange', {code}, {withCredentials:true}),
 };
 
 // Incidents
 export const incidentsApi = {
+  sync: (params) => api.get('/incidents/sync', { params }),
   getNearby: (params) => api.get('/incidents/nearby', { params }),
   getAll: (params) => api.get('/incidents', { params }),
   getById: (id) => api.get(`/incidents/${id}`),
-  create: (data) => api.post('/incidents', data),
+  create: (data, owner) => api.post('/incidents', data, { owner }),
   vote: (id, voteType) => api.post(`/incidents/${id}/vote`, { voteType }),
   confirm: (id) => api.post(`/incidents/${id}/confirm`),
   delete: (id) => api.delete(`/incidents/${id}`),
@@ -60,22 +62,8 @@ export const usersApi = {
   updateLocation: (data) => api.post('/users/me/location', data),
   getLeaderboard: () => api.get('/users/leaderboard'),
   getProfile: (id) => api.get(`/users/${id}`),
-  sendSOS: async (data) => {
-    // 1. Existing backend API logic
-    const backendRes = await api.post('/users/sos', data);
-    
-    // 2. Triggering FastAPI Calling Agent API (only if contacts exist)
-    const contacts = data.emergency_contacts || [];
-    if (contacts.length > 0) {
-      try {
-        await callingAgentApi.post('/sos_call', data);
-      } catch (err) {
-        console.error('Failed to trigger voice call agent:', err);
-      }
-    }
-    
-    return backendRes;
-  },
+  sendSOS: (data) => api.post('/users/sos', data),
+  getSOS: (id) => api.get(`/users/sos/${id}`),
 };
 
 // Media
@@ -103,16 +91,6 @@ export const predictionApi = {
   getRisk:    (params) => api.get('/prediction/risk', { params }),
   getZone:    (params) => api.get('/prediction/zone', { params }),
   ask:        (data)   => api.post('/prediction/ask', data),
-};
-
-export const sendSOS = async (sosData) => {
-  try {
-    const response = await callingAgentApi.post('/sos_call', sosData);
-    return response.data;
-  } catch (error) {
-    console.error('Error sending SOS:', error);
-    throw error;
-  }
 };
 
 export default api;

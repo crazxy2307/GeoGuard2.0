@@ -74,7 +74,7 @@ export const useDeleteComment = () => {
   const removeIncidentComment = useAppStore((s) => s.removeIncidentComment);
 
   return useMutation({
-    mutationFn: ({ incidentId, commentId }) => incidentsApi.deleteComment(commentId),
+    mutationFn: ({ commentId }) => incidentsApi.deleteComment(commentId),
     onSuccess: (_data, { incidentId, commentId }) => {
       removeIncidentComment(incidentId, commentId);
       queryClient.invalidateQueries({ queryKey: ['incident-comments', incidentId] });
@@ -86,7 +86,7 @@ export const useFlagComment = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ incidentId, commentId }) => incidentsApi.flagComment(commentId),
+    mutationFn: ({ commentId }) => incidentsApi.flagComment(commentId),
     onSuccess: (_data, { incidentId }) => {
       queryClient.invalidateQueries({ queryKey: ['incident-comments', incidentId] });
     },
@@ -97,7 +97,7 @@ export const useModerateComment = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ incidentId, commentId, action }) => incidentsApi.moderateComment(commentId, action),
+    mutationFn: ({ commentId, action }) => incidentsApi.moderateComment(commentId, action),
     onSuccess: (_data, { incidentId }) => {
       queryClient.invalidateQueries({ queryKey: ['incident-comments', incidentId] });
     },
@@ -110,7 +110,7 @@ export const useEditComment = () => {
   const addNotification = useAppStore((s) => s.addNotification);
 
   return useMutation({
-    mutationFn: ({ incidentId, commentId, text }) => incidentsApi.updateComment(commentId, { text }),
+    mutationFn: ({ commentId, text }) => incidentsApi.updateComment(commentId, { text }),
     onSuccess: (data, { incidentId }) => {
       if (data?.comment) {
         updateIncidentComment(incidentId, data.comment);

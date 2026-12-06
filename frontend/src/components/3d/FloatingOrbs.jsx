@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Sphere } from '@react-three/drei';
-import * as THREE from 'three';
+
+
 
 function Orb({ position, color, speed = 1, radius = 0.3 }) {
   const meshRef = useRef();

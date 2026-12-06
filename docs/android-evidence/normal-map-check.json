@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-05",
+  "device": "Android 14 / Chrome 157",
+  "normalPreview": "localhost:4173",
+  "streetMapRendered": true,
+  "mapboxStyleHTTP": 200,
+  "attributionVisible": true,
+  "horizontalOverflow": false,
+  "note": "Configured Mapbox token/live backend. No test reports or emergency requests created. GPS initially timed out; later browser position became available. Outdoor/precise positioning still unaccepted."
+}

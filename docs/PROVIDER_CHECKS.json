@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-05",
+  "checks": {
+    "cloudinary": {
+      "pass": true
+    },
+    "gemini": {
+      "pass": true,
+      "status": 200,
+      "model": "gemini-3.5-flash-lite",
+      "note": "Updated key accepted. Previous gemini-2.5-flash returned 404 unavailable to new users; recommended replacement completed a bounded JSON connectivity response through the existing SDK. No incident data or safety advice sent.",
+      "chatService": true
+    },
+    "smtp": {
+      "pass": true,
+      "note": "Authentication verified; no email sent."
+    },
+    "mapbox": {
+      "pass": true,
+      "status": 200,
+      "note": "Configured public token fetched the style and rendered streets on the physical phone."
+    }
+  },
+  "note": "Connection/authentication probes and bounded AI connectivity responses. No email/SMS/voice/push delivery or incident creation."
+}

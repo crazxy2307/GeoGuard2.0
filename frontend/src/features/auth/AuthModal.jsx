@@ -1,11 +1,14 @@
+import { createPortal } from 'react-dom';
+import useDialogFocus from '../../hooks/useDialogFocus';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Shield, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { authApi } from '../../services/api';
 import useAppStore from '../../store/useAppStore';
-  
+
 export default function AuthModal({ open, onClose }) {
+  useDialogFocus(open, 'auth-dialog');
   const [mode, setMode] = useState('login');
   const [step, setStep] = useState('form'); // 'form' | 'otp'
   const [otp, setOtp] = useState('');
@@ -44,13 +47,13 @@ export default function AuthModal({ open, onClose }) {
   };
 
   const handleGoogleLogin = () => {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    window.location.href = `${apiUrl}/api/auth/google`;
+    const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '').replace(/\/$/, '');
+    window.location.href = `${apiUrl}/api/auth/google?returnOrigin=${encodeURIComponent(window.location.origin)}`;
   };
 
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
@@ -67,9 +70,9 @@ export default function AuthModal({ open, onClose }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 30 }}
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-            className="fixed inset-0 flex items-center justify-center z-50 p-4"
+            id="auth-dialog" role="dialog" aria-modal="true" aria-label="Sign in to GeoGuard" className="fixed inset-0 flex items-center justify-center z-50 p-4"
           >
-            <div className="w-full max-w-sm bg-surface/98 backdrop-blur-2xl border border-white/12 rounded-3xl shadow-card overflow-hidden">
+            <div className="w-full max-w-sm bg-surface backdrop-blur-2xl border border-border/12 rounded-3xl shadow-card overflow-hidden">
               {/* Header */}
               <div className="relative p-6 pb-0">
                 <div className="absolute inset-0 bg-glow-blue opacity-20" />
@@ -79,24 +82,24 @@ export default function AuthModal({ open, onClose }) {
                       <Shield className="w-5 h-5 text-primary" />
                     </div>
                     <div>
-                      <h2 className="text-white font-bold text-lg">GeoGuard</h2>
-                      <p className="text-white/40 text-xs">{mode === 'login' ? 'Welcome back' : 'Join the network'}</p>
+                      <h2 className="text-foreground font-bold text-lg">GeoGuard</h2>
+                      <p className="text-foreground/65 text-xs">{mode === 'login' ? 'Welcome back' : 'Join the network'}</p>
                     </div>
                   </div>
-                  <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
+                  <button onClick={onClose} className="text-foreground/65 hover:text-foreground transition-colors">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
                 {/* Tabs */}
-                <div className="relative flex bg-white/5 rounded-xl p-1 gap-1 mb-6">
+                <div className="relative flex bg-foreground/5 rounded-xl p-1 gap-1 mb-6">
                   {['login', 'register'].map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => { setMode(m); setStep('form'); setOtp(''); setError(''); }}
                       className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all duration-200
-                        ${mode === m ? 'bg-primary text-white shadow-glow-blue' : 'text-white/50 hover:text-white/80'}`}
+                        ${mode === m ? 'bg-primary text-on-accent shadow-glow-blue' : 'text-foreground/65 hover:text-foreground/80'}`}
                     >
                       {m === 'login' ? 'Sign In' : 'Sign Up'}
                     </button>
@@ -108,23 +111,23 @@ export default function AuthModal({ open, onClose }) {
                 {mode === 'register' && step === 'otp' ? (
                   <div className="space-y-4">
                     <div className="text-center">
-                      <p className="text-sm text-white/70">
-                        We sent a 6-digit code to <span className="font-semibold text-white">{form.email}</span>.
+                      <p className="text-sm text-foreground/70">
+                        We sent a 6-digit code to <span className="font-semibold text-foreground">{form.email}</span>.
                       </p>
                     </div>
                     <div className="relative">
-                      <input 
-                        type="text" 
-                        value={otp} 
-                        onChange={(e) => setOtp(e.target.value)} 
-                        placeholder="Enter 6-digit OTP" 
+                      <input
+                        type="text"
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value)}
+                        placeholder="Enter 6-digit OTP"
                         required
                         maxLength={6}
-                        className="input-glass text-center tracking-[0.5em] text-lg font-bold w-full" 
+                        className="input-glass text-center tracking-[0.5em] text-lg font-bold w-full"
                       />
                     </div>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => setStep('form')}
                       className="text-xs text-primary hover:text-primary/80 w-full text-center"
                     >
@@ -135,27 +138,27 @@ export default function AuthModal({ open, onClose }) {
                   <>
                     {mode === 'register' && (
                       <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                        <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/65" />
                         <input value={form.name} onChange={update('name')} placeholder="Full Name" required
                           className="input-glass pl-10 text-sm" />
                       </div>
                     )}
 
                     <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/65" />
                       <input type="email" value={form.email} onChange={update('email')} placeholder="Email" required
                         className="input-glass pl-10 text-sm" />
                     </div>
 
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/65" />
                       <input
                         type={showPass ? 'text' : 'password'}
                         value={form.password} onChange={update('password')} placeholder="Password" required
                         className="input-glass pl-10 pr-10 text-sm"
                       />
                       <button type="button" onClick={() => setShowPass(!showPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60">
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/65 hover:text-foreground/60">
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
@@ -174,9 +177,9 @@ export default function AuthModal({ open, onClose }) {
                 </Button>
 
                 <div className="relative flex items-center gap-3 my-2">
-                  <div className="flex-1 h-px bg-white/10" />
-                  <span className="text-white/30 text-xs">or</span>
-                  <div className="flex-1 h-px bg-white/10" />
+                  <div className="flex-1 h-px bg-foreground/10" />
+                  <span className="text-foreground/65 text-xs">or</span>
+                  <div className="flex-1 h-px bg-foreground/10" />
                 </div>
 
                 <Button
@@ -195,7 +198,7 @@ export default function AuthModal({ open, onClose }) {
                   Continue with Google
                 </Button>
 
-                <p className="text-center text-white/30 text-xs">
+                <p className="text-center text-foreground/65 text-xs">
                   By continuing, you agree to our Terms & Privacy Policy
                 </p>
               </form>
@@ -203,6 +206,6 @@ export default function AuthModal({ open, onClose }) {
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>, document.body
   );
 }

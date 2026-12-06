@@ -1,8 +1,9 @@
 const router = require('express').Router();
 const { upload, uploadFiles } = require('../controllers/mediaController');
-const { optionalAuth } = require('../middleware/auth');
+const { authenticate } = require('../middleware/auth');
 
-// POST /api/media/upload — upload up to 5 files (auth optional)
-router.post('/upload', optionalAuth, upload.array('files', 5), uploadFiles);
+// Authenticated uploads: 10 MB per file, 25 MB total, up to five files.
+const uploadLimiter = require('express-rate-limit')({ windowMs: 60000, limit: 5, standardHeaders: true, legacyHeaders: false });
+router.post('/upload', authenticate, uploadLimiter, upload.array('files', 5), uploadFiles);
 
 module.exports = router;

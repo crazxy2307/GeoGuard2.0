@@ -87,7 +87,11 @@ const cacheDel = async (key) => {
 };
 
 const cacheDelPattern = async (pattern) => {
-  if (!isConnected || !redisClient) return;
+  if (!isConnected || !redisClient) {
+    const prefix = pattern.replace(/\*$/, '');
+    for (const key of memoryCache.keys()) if (key.startsWith(prefix)) memoryCache.delete(key);
+    return;
+  }
   try {
     const keys = await redisClient.keys(pattern);
     if (keys.length > 0) await redisClient.del(keys);

@@ -1,11 +1,6 @@
 import { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Navigation, Clock, AlertTriangle, X, CheckCircle,
-  ArrowUp, ArrowUpRight, ArrowRight, ArrowDownRight,
-  ArrowDown, ArrowDownLeft, ArrowLeft, ArrowUpLeft,
-  CornerUpRight, CornerUpLeft, RotateCcw, Flag, MapPin, ChevronRight,
-} from 'lucide-react';
+import { Navigation, X, CheckCircle, ArrowUp, ArrowUpRight, ArrowDownRight, ArrowDownLeft, ArrowUpLeft, CornerUpRight, CornerUpLeft, RotateCcw, Flag } from "lucide-react";
 import useAppStore from '../../store/useAppStore';
 
 function formatDuration(seconds) {
@@ -122,7 +117,7 @@ export default function NavigationHUD({ onStop }) {
           exit={{ y: -80, opacity: 0 }}
           className="absolute top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
         >
-          <div className="bg-surface/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-card overflow-hidden min-w-[380px] max-w-[440px]">
+          <div className="bg-surface/95 backdrop-blur-2xl border border-border/15 rounded-2xl shadow-card overflow-hidden min-w-[380px] max-w-[440px]">
 
             {/* ── Current maneuver instruction ─────────── */}
             {stepInfo.current && (
@@ -152,11 +147,11 @@ export default function NavigationHUD({ onStop }) {
                 {/* Instruction text */}
                 <div className="flex-1 min-w-0">
                   {stepInfo.current.distance != null && (
-                    <p className="text-white font-black text-lg leading-tight">
+                    <p className="text-foreground font-black text-lg leading-tight">
                       {formatDistance(stepInfo.current.distance)}
                     </p>
                   )}
-                  <p className="text-white/60 text-xs leading-snug mt-0.5 line-clamp-2">
+                  <p className="text-foreground/60 text-xs leading-snug mt-0.5 line-clamp-2">
                     {stepInfo.current.maneuver?.instruction || stepInfo.current.name || 'Continue ahead'}
                   </p>
                 </div>
@@ -165,17 +160,17 @@ export default function NavigationHUD({ onStop }) {
 
             {/* ── Next maneuver preview ───────────────── */}
             {stepInfo.next && (
-              <div className="mx-4 mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/4 border border-white/6">
-                <span className="text-white/25 text-[9px] uppercase tracking-wider font-semibold">Then</span>
+              <div className="mx-4 mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-foreground/4 border border-border/6">
+                <span className="text-foreground/65 text-[9px] uppercase tracking-wider font-semibold">Then</span>
                 {(() => {
                   const NextIcon = getManeuverIcon(stepInfo.next);
-                  return <NextIcon className="w-3 h-3 text-white/40" />;
+                  return <NextIcon className="w-3 h-3 text-foreground/65" />;
                 })()}
-                <span className="text-white/40 text-[10px] truncate flex-1">
+                <span className="text-foreground/65 text-[10px] truncate flex-1">
                   {stepInfo.next.maneuver?.instruction || stepInfo.next.name || 'Continue'}
                 </span>
                 {stepInfo.next.distance != null && (
-                  <span className="text-white/30 text-[10px] flex-shrink-0">
+                  <span className="text-foreground/65 text-[10px] flex-shrink-0">
                     {formatDistance(stepInfo.next.distance)}
                   </span>
                 )}
@@ -183,7 +178,7 @@ export default function NavigationHUD({ onStop }) {
             )}
 
             {/* ── Stats bar ──────────────────────────── */}
-            <div className="flex items-center gap-1 px-4 py-2.5 border-t border-white/8">
+            <div className="flex items-center gap-1 px-4 py-2.5 border-t border-border/8">
               {/* Pulsing navigation icon */}
               <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center flex-shrink-0 mr-1">
                 <Navigation className="w-4 h-4 text-emerald-400 animate-pulse" />
@@ -192,12 +187,12 @@ export default function NavigationHUD({ onStop }) {
               {/* Stats */}
               <div className="flex-1 grid grid-cols-3 gap-2">
                 <div className="text-center">
-                  <p className="text-white font-bold text-xs">{formatDistance(navigation.distance)}</p>
-                  <p className="text-white/35 text-[8px] uppercase tracking-wider">Distance</p>
+                  <p className="text-foreground font-bold text-xs">{formatDistance(navigation.distance)}</p>
+                  <p className="text-foreground/65 text-[8px] uppercase tracking-wider">Distance</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-white font-bold text-xs">{formatDuration(navigation.duration)}</p>
-                  <p className="text-white/35 text-[8px] uppercase tracking-wider">ETA</p>
+                  <p className="text-foreground font-bold text-xs">{formatDuration(navigation.duration)}</p>
+                  <p className="text-foreground/65 text-[8px] uppercase tracking-wider">ETA</p>
                 </div>
                 <div className="text-center">
                   <p className={`font-bold text-xs ${
@@ -207,7 +202,7 @@ export default function NavigationHUD({ onStop }) {
                     {navigation.riskLevel === 'high' ? '⚠️ High' :
                      navigation.riskLevel === 'medium' ? '⚡ Med' : '✅ Low'}
                   </p>
-                  <p className="text-white/35 text-[8px] uppercase tracking-wider">Risk</p>
+                  <p className="text-foreground/65 text-[8px] uppercase tracking-wider">Risk</p>
                 </div>
               </div>
 
@@ -225,7 +220,7 @@ export default function NavigationHUD({ onStop }) {
             {navigation.steps?.length > 0 && (
               <div className="px-4 pb-2.5">
                 <div className="flex items-center gap-1">
-                  <div className="flex-1 h-1 bg-white/8 rounded-full overflow-hidden">
+                  <div className="flex-1 h-1 bg-foreground/8 rounded-full overflow-hidden">
                     <motion.div
                       className="h-full bg-emerald-500 rounded-full"
                       initial={{ width: 0 }}
@@ -233,7 +228,7 @@ export default function NavigationHUD({ onStop }) {
                       transition={{ duration: 0.5 }}
                     />
                   </div>
-                  <span className="text-[9px] text-white/25 flex-shrink-0 ml-1">
+                  <span className="text-[9px] text-foreground/65 flex-shrink-0 ml-1">
                     {stepInfo.index + 1}/{navigation.steps.length}
                   </span>
                 </div>
@@ -255,14 +250,14 @@ export default function NavigationHUD({ onStop }) {
           <motion.div
             initial={{ y: 20 }}
             animate={{ y: 0 }}
-            className="relative bg-surface/98 backdrop-blur-2xl border border-emerald-500/30 rounded-3xl shadow-card p-8 text-center max-w-sm mx-4"
+            className="relative bg-surface backdrop-blur-2xl border border-emerald-500/30 rounded-3xl shadow-card p-8 text-center max-w-sm mx-4"
           >
             <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto mb-4">
               <CheckCircle className="w-8 h-8 text-emerald-400" />
             </div>
-            <h2 className="text-white font-black text-xl mb-2">You've arrived safely ✅</h2>
-            <p className="text-white/50 text-sm mb-6">
-              Your journey has been completed. Stay safe out there!
+            <h2 className="text-foreground font-black text-xl mb-2">Route destination reached</h2>
+            <p className="text-foreground/65 text-sm mb-6">
+              Navigation ended. Check in separately if you started a server timer.
             </p>
             <div className="flex gap-3">
               <button

@@ -29,6 +29,12 @@ const uploadMedia = (buffer, options = {}) => {
   });
 };
 
+const findMedia = async (publicId, mime) => {
+  try { return await cloudinary.api.resource(publicId, { resource_type: /^(video|audio)\//.test(mime) ? 'video' : 'image', timeout: 10000 }); }
+  catch (error) { if (error.error?.http_code === 404 || error.http_code === 404) return null; throw error; }
+};
+const deleteMedia = (publicId, mime) => cloudinary.uploader.destroy(publicId, { resource_type: /^(video|audio)\//.test(mime) ? 'video' : 'image', timeout: 10000 });
+
 // Build optimised Cloudinary URL from an existing URL
 const getOptimizedUrl = (url, { width = 400, quality = 'auto', format = 'auto', blur } = {}) => {
   if (!url || !url.includes('cloudinary.com')) return url;
@@ -51,15 +57,17 @@ const getThumbnailUrl = (url, type = 'image') => {
   return getOptimizedUrl(url, { width: 200, quality: 60 });
 };
 
-// Simulated content moderation
+// No moderation service is configured; never label unreviewed media as safe.
 const moderateContent = async (_url) => ({
-  safe: true,
+  safe: null, status: 'unreviewed',
   flags: [],
   moderatedAt: new Date(),
 });
 
 module.exports = {
   uploadMedia,
+  findMedia,
+  deleteMedia,
   getOptimizedUrl,
   getLowResUrl,
   getThumbnailUrl,

@@ -1,318 +1,85 @@
-# GeoGuard — Real-Time Safety Intelligence Platform
+# GeoGuard 2.0
 
-GeoGuard is a map-first safety intelligence platform that combines crowdsourced incident reporting, live websocket updates, AI-assisted risk scoring, safe routing, emergency alerts, admin moderation, and a polished 3D landing experience.
+GeoGuard is a geospatial safety-information platform with incident reporting, community moderation, risk-aware route comparison, location sharing and consent-based emergency contact requests. Its responsive React application now includes an installable PWA shell, owner-scoped offline data, safety packs and a durable reporting queue. Reports and heuristics can be incomplete: absence of reports never establishes safety.
 
-It is built to help users understand what is happening around them in real time, respond faster during emergencies, and make safer route and location decisions.
+**Development status:** the core PWA and safety-state changes are implemented with automated verification. Real provider delivery, physical Android/iOS behavior and broader security/operational acceptance are release blockers. This repository is not certified production-ready. See [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) for actual progress, changes and deferred work.
 
-## Tech Stack
+## Features
 
-**Frontend:** React (Vite), Tailwind CSS, Framer Motion, React Query, Zustand, Mapbox GL JS, React Three Fiber, Recharts
+- Solid sliding workspace panels with one active section, direct section tabs, reachable header/mobile navigation and retained report drafts. Routine panels do not cover the app with a blocking backdrop.
+- Shared desktop dashboard and mobile Map/Alerts/SOS/Routes/Profile navigation, expandable nearby list, touch controls, safe-area/reduced-motion support and daylight controls. Persistent light/dark appearance applies to the full interface, online street maps and the offline diagram; change it in **Offline & safety → Settings → Appearance**. Satellite imagery keeps its original colors.
+- Versioned static-shell service worker, regular/maskable icons, Android/browser installation prompt and iOS Home Screen instructions. Offline startup requires a completed online initialization.
+- IndexedDB regional incident snapshots, named circular/route-corridor safety packs, cached route instructions and an offline coordinate diagram/list. No unauthorized bulk tile downloads or offline street-routing promises.
+- Browser/manual/last-known location with accuracy, timestamps and freshness. Foreground local warnings account for uncertainty, incident expiry and persisted deduplication. No claimed background GPS or raw cellular tower access.
+- Durable offline reports with local images/audio/video, explicit pending/error/acknowledged statuses, account isolation, backoff, multi-tab leases and server-side idempotent creation. Reconnection uses HTTP revisions as well as Socket.IO hints.
+- Honest SOS confirmation/expiry, owner-only status, SMS acceptance versus delivery receipts, optional separately consented voice requests and server-side missed-check-in timers.
+- Optional opt-in regional/corridor Web Push, category/severity preferences and signed inbound/status SMS webhooks. User-reviewed SMS composer/copy fallback. Real delivery requires separately verified provider credentials, country support, phone ownership/consent and devices.
+- Existing auth, reporting categories, comments/votes, profiles/leaderboard, admin controls, analytics, news, AI suggestions, route navigation and revocable sharing retained. AI suggestions do not establish verification or calibrated confidence. Missing providers return unavailable data, not fabricated results.
+- English/Hindi core reporting, offline settings and emergency workflows; secondary legacy screens and external server errors may remain English.
 
-**Backend:** Node.js, Express.js, Socket.IO, JWT Auth, Passport.js, Google OAuth
+## Stack and local setup
 
-**Database & Cache:** MongoDB (Mongoose + `2dsphere` geo queries), Redis (cache + temporary session storage)
+React 18, Vite 7, Tailwind 3, Zustand, TanStack Query, Mapbox GL JS and Socket.IO; Express, Mongoose/MongoDB, Redis; optional FastAPI voice service, Twilio, Cloudinary, Gemini and Web Push.
 
-**Emergency Services:** FastAPI calling agent, Twilio SMS, optional external voice-call provider
-
-## Core Idea
-
-GeoGuard turns safety information into a live map experience.
-
-Instead of showing a static list of reports, it continuously collects incidents from users, pushes updates in real time, scores risk for places and routes, and provides tools for emergency response and community moderation.
-
-## Main Features
-
-### 1. Live Map Dashboard
-
-- Real-time incident markers with severity-based glow effects
-- Cluster view at low zoom levels to reduce map clutter
-- 3D building extrusion layer when a Mapbox token is available
-- Heatmap toggle for density visualization
-- Satellite / dark map toggle
-- Safe-zone overlay showing hospitals, police stations, and fire stations
-- User location marker with auto focus and manual map controls
-
-### 2. Incident Reporting
-
-- Multi-step incident reporting flow
-- 10 categories with emoji icons
-- 5-level severity slider
-- Voice input support in the report form
-- Media upload for images and videos
-- GPS location auto-fill and map click-to-place support
-- Confirmation count for live validation of reports
-- Point rewards for verified reporting activity
-
-### 3. Realtime Engine
-
-- WebSocket events for `new_incident`, `update_incident`, `sos_alert`, and `user_count`
-- Live incident feed sidebar
-- Toast notifications for alerts and updates
-- Socket-based location updates for danger-zone detection
-- Live mode toggle for high-frequency tracking
-
-### 4. AI and Prediction
-
-- AI-assisted incident verification
-- Safety assistant for questions like “Is it safe to go there?”
-- Risk prediction by area
-- Zone analysis using incident data + weather + traffic fusion
-- Explainable risk summaries based on visible incidents
-
-### 5. Routing
-
-- Safe route vs fast route comparison
-- Route risk scoring based on incident proximity
-- Active journey tracking with GPS updates
-- Destination arrival detection
-
-### 6. SOS Mode
-
-- One-tap emergency broadcast
-- In-app SOS alert overlay
-- SMS notification to emergency contacts
-- Voice-call escalation through the calling agent
-- Emergency event broadcast to all connected clients
-
-### 7. Authentication and Roles
-
-- Email/password login with JWT
-- Google OAuth login
-- User profile with trust score and points
-- Leaderboard for gamified participation
-- Role-based access control for admin and moderator tools
-
-### 8. Admin Console
-
-- Dashboard overview for users and reports
-- Incident verification and visibility control
-- User ban / unban controls
-- Role changes between user, moderator, and admin
-- Searchable user management
-
-### 9. News Panel
-
-- Local safety news by city or current area
-- GNews integration when API key is available
-- Demo fallback when the news API is missing
-
-### 10. 3D Landing Experience
-
-- React Three Fiber globe
-- Animated arcs and hotspot markers
-- Glassmorphism-style hero section
-- Interactive, presentation-friendly landing page
-
-## Project Flow
-
-1. The user opens the app and lands on the 3D landing page.
-2. The app fetches the user’s location and loads nearby incidents.
-3. The frontend connects to Socket.IO for live updates.
-4. New reports are submitted through the report panel.
-5. The backend validates, enriches, stores, and broadcasts the incident.
-6. Analytics, AI assistant, routing, admin tools, and news use the latest data.
-7. SOS can notify the community instantly and escalate to SMS / voice call.
-
-## Folder Structure
-
-```text
-GeoGuard/
-├── frontend/
-│   └── src/
-│       ├── app/            # App bootstrap and view switching
-│       ├── components/     # Shared UI, map, overlays, and 3D visuals
-│       ├── features/       # Feature modules: auth, map, incidents, news, AI, admin, routing, user
-│       ├── hooks/          # React hooks for location, incidents, sockets, news
-│       ├── services/       # Axios API client and Socket.IO client
-│       ├── store/          # Zustand global state
-│       └── utils/          # Helpers, constants, and utility functions
-├── backend/
-│   └── src/
-│       ├── config/         # MongoDB, Redis, Passport config
-│       ├── controllers/    # Request handlers
-│       ├── middleware/     # Auth, validation, and rate limiting
-│       ├── models/         # Mongoose models
-│       ├── routes/         # Express routers
-│       ├── services/       # AI, prediction, email, cloudinary, and data fusion services
-│       └── sockets/        # Socket.IO events and background danger-zone checks
-└── calling_agent/          # FastAPI service for SOS voice-call escalation
-```
-
-## How the App Is Connected
-
-### Frontend shell
-
-- The app starts from [frontend/src/main.jsx](frontend/src/main.jsx)
-- View switching happens in [frontend/src/app/App.jsx](frontend/src/app/App.jsx)
-- The main map experience is assembled in [frontend/src/features/map/MapDashboard.jsx](frontend/src/features/map/MapDashboard.jsx)
-
-### Server bootstrap
-
-- Express is configured in [backend/src/app.js](backend/src/app.js)
-- MongoDB and Redis are initialized in [backend/server.js](backend/server.js)
-- Socket.IO is attached to the same HTTP server for realtime updates
-
-### Data flow
-
-1. The frontend calls REST endpoints through the Axios client in [frontend/src/services/api.js](frontend/src/services/api.js).
-2. The backend routes forward requests to controllers.
-3. Controllers use models and services to read / write data.
-4. Socket.IO pushes changes back to the frontend immediately.
-
-## Run Locally
-
-### Backend
+Use Node 22.22+ and MongoDB. Redis is recommended; process-memory fallback is for development and does not provide durable/multi-instance sharing.
 
 ```bash
-cd backend
-cp .env.example .env
-npm install
-npm run dev
+npm ci --prefix backend
+npm ci --prefix frontend
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+npm run dev --prefix backend
+npm run dev --prefix frontend
 ```
 
-### Frontend
+Edit the local environment files privately. Set MongoDB URI, a long random JWT secret and frontend/backend origins. Mapbox's public browser token enables street maps/search/routing. Without it the coordinate diagram/list remains available. Empty frontend API/socket URLs use the page origin; Vite proxies `/api` and Socket.IO during development. Vite configuration is public: never place provider secrets in `VITE_*`.
 
 ```bash
-cd frontend
-cp .env.example .env
-npm install
-npm run dev
+npm run build --prefix frontend
+npm run preview:test --prefix frontend
 ```
 
-### Calling Agent (optional)
+Open **Offline & safety → Settings** and wait for shell initialization before testing offline reload. Download safety packs separately. For iOS use Safari → Share → Add to Home Screen. Installation is optional; HTTPS is required outside localhost. Production must serve the SPA and `/api`/WebSocket proxy at the configured origin; preview is a local test server, not production hosting.
+
+## Optional delivery setup
+
+Delivery flags default to false. Never enable them in routine automated tests.
+
+- SMS: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, canonical `PUBLIC_BASE_URL`; `SOS_DISPATCH_ENABLED=true` only after sandbox/consent/receipt verification. Status callback: `/api/alerts/sms/status`.
+- Inbound queries: verify a reply-capable number and country/provider requirements, configure signed `/api/alerts/sms/inbound`, then enable `SMS_INBOUND_ENABLED`. `VITE_SMS_QUERY_NUMBER` is the user-reviewed composer recipient, not a silent send target.
+- Push: generate VAPID keys with the installed web-push CLI; set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Explicit device opt-in and supported installation are required. Acceptance is not guaranteed delivery.
+- Voice: configure private `CALLING_AGENT_URL`, matching `CALLING_AGENT_SECRET` and `VOICE_DISPATCH_ENABLED` on backend/service, plus service-only `BLAND_API_KEY`. Install `calling_agent/requirements.txt` in an isolated Python environment. The PWA never directly invokes this service. Voice requests need separate user consent; recordings are disabled.
+
+No critical-incident SMS subscription/phone ownership verification flow is claimed complete. SOS is not an emergency-services dispatch system. Direct trusted-contact links open the device dialer.
+
+## Verification
 
 ```bash
-cd calling_agent
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python3 main.py
+npm test --prefix frontend
+npm run lint --prefix frontend
+npm run build --prefix frontend
+npm test --prefix backend
+npm run check --prefix backend
+VITE_MAPBOX_TOKEN= VITE_API_URL= VITE_SOCKET_URL= npm run build --prefix frontend
+npm run test:e2e --prefix frontend
 ```
 
-FastAPI docs:
+Backend tests download an isolated MongoDB binary to a local cache on first run; no production database is used. Browser tests run Chromium, Firefox and WebKit against an isolated loopback fixture API on port 5077 and preview on 4180. Install browsers with `cd frontend && npx playwright install --with-deps chromium firefox webkit`; `CHROMIUM_PATH` can override the local Chrome executable. Real GPS, Android/iOS installation, SMS links, push, screen locking and background behavior require manual testing. The test report distinguishes passing checks from unavailable external/hardware verification and remaining acceptance limits.
 
-```text
-http://localhost:8000/docs
-```
+## Documentation
 
-## Environment Variables
+- [Implementation history and phase status](IMPLEMENTATION_LOG.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [PWA setup/deployment](docs/PWA_GUIDE.md)
+- [Offline storage and synchronization](docs/OFFLINE_ARCHITECTURE.md)
+- [API/schema/index changes](docs/API_CHANGES.md)
+- [Actual test results](docs/TEST_REPORT.md)
+- [Manual/device checklist](docs/MANUAL_TESTING_GUIDE.md)
+- [Security, privacy and provider constraints](docs/SECURITY_AND_PRIVACY.md)
+- [Native migration roadmap](docs/NATIVE_APP_ROADMAP.md)
 
-### Backend (`backend/.env`)
+Follow-up reliability: resumable 256 KiB media uploads, metadata-first reporting with explicit attachment acknowledgment, optional one-hour report-only Background Sync authorization, local manual photo covers, optional category/duplicate hints and unified same-device alert cooldowns are implemented. Browser scheduling is not guaranteed; SOS is never queued. Both dependency audit snapshots currently show zero advisories; re-run audits before release.
 
-```bash
-MONGODB_URI=mongodb://localhost:27017/geoguard
-REDIS_URL=redis://localhost:6379
-JWT_SECRET=your-secret-key
-FRONTEND_URL=http://localhost:5173
+For an Android USB preview, use `npm run android:preview --prefix frontend -- --open` after starting the local backend. See [ANDROID_USB_TESTING.md](docs/ANDROID_USB_TESTING.md) for setup, isolated physical-device evidence and remaining manual checks. Local VAPID keys may be configured privately without enabling dispatch: keep `PUSH_DISPATCH_ENABLED=false` until a deliberate device delivery test. SMS and voice live testing are deferred by request.
 
-# Optional integrations
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
-GNEWS_API_KEY=...
-OPENWEATHER_API_KEY=...
-CLOUDINARY_CLOUD_NAME=...
-CLOUDINARY_API_KEY=...
-CLOUDINARY_API_SECRET=...
-SMTP_HOST=...
-SMTP_PORT=587
-SMTP_USER=...
-SMTP_PASS=...
-TWILIO_ACCOUNT_SID=...
-TWILIO_AUTH_TOKEN=...
-TWILIO_PHONE_NUMBER=...
-BLAND_API_KEY=...
-GEMINI_API_KEY=...
-```
-
-### Frontend (`frontend/.env`)
-
-```bash
-VITE_API_URL=http://localhost:5000
-VITE_SOCKET_URL=http://localhost:5000
-VITE_MAPBOX_TOKEN=...
-VITE_CALLING_AGENT_URL=http://localhost:8000
-```
-
-## API Reference
-
-### Auth
-
-```text
-POST /api/auth/register
-POST /api/auth/login
-GET  /api/auth/me
-GET  /api/auth/google
-GET  /api/auth/google/callback
-```
-
-### Incidents
-
-```text
-GET  /api/incidents/nearby?lng=&lat=&radius=
-GET  /api/incidents/analytics?days=7
-GET  /api/incidents
-GET  /api/incidents/:id
-POST /api/incidents
-POST /api/incidents/:id/vote
-POST /api/incidents/:id/confirm
-DELETE /api/incidents/:id
-```
-
-### Users
-
-```text
-GET  /api/users/me
-PUT  /api/users/me
-POST /api/users/me/location
-GET  /api/users/leaderboard
-POST /api/users/sos
-POST /api/users/share-location
-GET  /api/users/share-location/:token
-PUT  /api/users/share-location/:token
-DELETE /api/users/share-location/:token
-```
-
-### Prediction and AI
-
-```text
-GET  /api/prediction/risk?lat=&lng=&radius=
-GET  /api/prediction/zone?lat=&lng=
-POST /api/prediction/ask
-```
-
-### News
-
-```text
-GET  /api/news?city=&lat=&lng=
-```
-
-### Admin
-
-```text
-GET   /api/admin/stats
-GET   /api/admin/incidents
-PATCH /api/admin/incidents/:id/verify
-PATCH /api/admin/incidents/:id/toggle
-GET   /api/admin/users
-PATCH /api/admin/users/:id/toggle
-PATCH /api/admin/users/:id/role
-```
-
-## Notes for Evaluation
-
-- Redis is optional. If it is unavailable, GeoGuard keeps running with cache disabled.
-- If the Mapbox token is missing, the UI falls back to a dark demo map style.
-- Admin access is role-based. A user must have `role: admin` or `role: moderator` to see the admin panel.
-- The backend uses geospatial indexes (`2dsphere`) for nearby searches and route/risk computations.
-- The calling agent is a separate FastAPI service that handles SOS voice escalation.
-
-
-
-## Attribution
-
-- Design inspiration: Apple Vision Pro, Uber, Waze
-- Map rendering: Mapbox GL JS
-- Safe-zone data: Overpass API / OpenStreetMap
-- 3D visuals: React Three Fiber and Three.js
-- Icons: Lucide and emoji-based markers
+Gemini uses `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) in both AI services. A key/model connection check passed after updating the local key; this does not validate safety judgments. The previous Gemini 2.5 model returned unavailable for new users.

@@ -15,7 +15,7 @@ const getWeather = async (lat, lng) => {
   try {
     const { data } = await withTimeout(
       axios.get(`https://api.openweathermap.org/data/2.5/weather`, {
-        params: { lat, lon: lng, appid: key, units: 'metric' },
+        params: { lat, lon: lng, appid: key, units: 'metric' }, timeout: 4000,
       })
     );
     const cond = data.weather[0].main;
@@ -41,18 +41,7 @@ const getWeather = async (lat, lng) => {
 
 const getTraffic = async (lat, lng) => {
   const key = process.env.MAPBOX_API_KEY;
-  if (!key) {
-    // Fallback to simulated if no API key
-    const hour = new Date().getHours();
-    const isPeak  = (hour >= 7 && hour <= 9) || (hour >= 16 && hour <= 19);
-    const isNight = hour >= 22 || hour <= 5;
-    return {
-      available: true,
-      congestion: isPeak ? 'high' : isNight ? 'low' : 'medium',
-      riskFactor: isPeak ? 0.20 : isNight ? 0.08 : 0.05,
-      label: isPeak ? 'Peak traffic' : isNight ? 'Low traffic' : 'Normal traffic',
-    };
-  }
+  if (!key) return { available: false, congestion: null, riskFactor: 0, label: 'Traffic data unavailable' };
 
   const cacheKey = `traffic:${Math.round(lat * 100) / 100}:${Math.round(lng * 100) / 100}`;
   const cached = await cacheGet(cacheKey);
@@ -63,7 +52,7 @@ const getTraffic = async (lat, lng) => {
     const destLng = parseFloat(lng) + 0.01;
     const { data } = await withTimeout(
       axios.get(`https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${lng},${lat};${destLng},${lat}`, {
-        params: { access_token: key }
+        params: { access_token: key }, timeout: 4000
       })
     );
 
@@ -120,9 +109,9 @@ const getZoneRisk = async ({ lat, lng, recentIncidentCount = 0, avgSeverity = 2 
   ]);
 
   const incidentFactor = Math.min(0.45, (recentIncidentCount / 20) * 0.45);
-  const severityFactor = (avgSeverity / 5) * 0.30;
+  const severityFactor = recentIncidentCount ? (avgSeverity / 5) * 0.30 : 0;
   const weatherFactor  = weather.available ? weather.riskFactor : 0;
-  const trafficFactor  = traffic.riskFactor;
+  const trafficFactor = traffic.available ? traffic.riskFactor : 0;
 
   const zoneRisk = Math.min(100, Math.round(
     (incidentFactor + severityFactor + weatherFactor + trafficFactor) * 100
@@ -134,12 +123,15 @@ const getZoneRisk = async ({ lat, lng, recentIncidentCount = 0, avgSeverity = 2 
   if (recentIncidentCount > 5) factors.push(`${recentIncidentCount} recent incidents`);
 
   return {
-    zone_risk: zoneRisk,
+    zone_risk: recentIncidentCount || weather.available || traffic.available ? zoneRisk : null,
+    assessment_type: 'Heuristic summary of reported incidents and available external observations; not a safety guarantee',
+    missing_data: [!weather.available && 'weather', !traffic.available && 'traffic', !recentIncidentCount && 'recent incident evidence'].filter(Boolean),
+    incident_count: recentIncidentCount,
     factors,
     weather: weather.available
       ? { temp: weather.temp, condition: weather.condition, description: weather.description }
       : null,
-    traffic: { congestion: traffic.congestion },
+    traffic: traffic.available ? { congestion: traffic.congestion } : null,
     generated_at: new Date(),
   };
 };

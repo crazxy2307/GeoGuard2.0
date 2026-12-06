@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import LandingPage from '../features/auth/LandingPage';
-import MapDashboard from '../features/map/MapDashboard';
+const LandingPage = lazy(() => import('../features/auth/LandingPage'));
+const MapDashboard = lazy(() => import('../features/map/MapDashboard'));
+
 import ShareLocationView from '../features/share/ShareLocationView';
 import ToastContainer from '../components/ui/Toast';
 import useAppStore from '../store/useAppStore';
@@ -16,14 +17,19 @@ export default function App() {
 
   useEffect(() => {
     const html = document.documentElement;
-    const isMap = view === 'app';
-    html.classList.toggle('dark', isMap || theme === 'dark');
-    html.classList.toggle('light', !isMap && theme === 'light');
-  }, [theme, view]);
+    html.classList.toggle('dark', theme !== 'light');
+    html.classList.toggle('light', theme === 'light');
+    html.style.removeProperty('--bg');
+    html.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#F0F4F8' : '#0B0F1A');
+  }, [theme]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
+    if (params.get('view') === 'map') setView('app');
+    const code = new URLSearchParams(window.location.hash.slice(1)).get('code');
+    // Legacy bearer tokens in URLs are deliberately not accepted.
+    const legacyToken = params.has('token');
     const sToken = params.get('shareToken');
     const existingToken = useAppStore.getState().token;
 
@@ -34,21 +40,23 @@ export default function App() {
       return;
     }
 
-    if (token) {
-      useAppStore.setState({ token });
-      authApi.me().then(({ user }) => {
-        useAppStore.getState().setAuth(user, token);
-      }).catch(() => { useAppStore.getState().logout(); });
-      window.history.replaceState({}, '', '/');
+    if (code) {
+      window.history.replaceState({}, '', '/?view=map');
+      authApi.exchangeOAuth(code).then(({user,token}) => {
+        if (useAppStore.getState().token !== existingToken) return;
+        useAppStore.getState().setAuth(user,token);setView('app');
+      }).catch(() => useAppStore.getState().addNotification({type:'error',title:'Sign-in incomplete',message:'Sign-in expired or was not started in this browser. Please try again.'}));
     } else if (existingToken) {
       authApi.me().then(({ user }) => {
-        useAppStore.getState().setAuth(user, existingToken);
-      }).catch(() => { useAppStore.getState().logout(); });
+        if (useAppStore.getState().token === existingToken) useAppStore.getState().setAuth(user, existingToken);
+      }).catch(error => { if (error.response?.status === 401 && useAppStore.getState().token === existingToken) useAppStore.getState().logout(); });
     }
 
+    if (legacyToken) window.history.replaceState({}, '', '/');
+    if (!navigator.onLine && existingToken) setView('app');
     const timer = setTimeout(() => setIsLoading(false), 800);
     return () => clearTimeout(timer);
-  }, []);
+  }, [setView]);
 
   if (isLoading) {
     return (
@@ -67,8 +75,8 @@ export default function App() {
             <div className="absolute inset-0 rounded-2xl border-2 border-primary/30 animate-ping" />
           </div>
           <div className="text-center">
-            <div className="text-white font-bold text-xl tracking-tight">GeoGuard</div>
-            <div className="text-white/40 text-sm mt-1">Loading safety intelligence...</div>
+            <div className="text-foreground font-bold text-xl tracking-tight">GeoGuard</div>
+            <div className="text-foreground/65 text-sm mt-1">Loading safety intelligence...</div>
           </div>
           <div className="flex gap-1.5">
             {[0, 1, 2].map((i) => (
@@ -87,6 +95,7 @@ export default function App() {
 
   return (
     <div className="w-full h-full bg-background">
+      <Suspense fallback={<div role="status" className="p-6 text-foreground">Opening GeoGuard…</div>}>
       <AnimatePresence mode="wait">
         {view === 'share' ? (
           <ShareLocationView key="share" token={shareToken} />
@@ -113,6 +122,7 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      </Suspense>
 
       <ToastContainer />
     </div>

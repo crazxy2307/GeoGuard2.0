@@ -10,7 +10,7 @@ export function BadgeCard({ badge, earned = false, compact = false }) {
       <div
         title={`${def.label}: ${def.description}`}
         className={`w-8 h-8 rounded-lg flex items-center justify-center text-base transition-all
-          ${earned ? 'bg-amber-500/15 border border-amber-500/30' : 'bg-white/5 border border-white/10 grayscale opacity-40'}`}
+          ${earned ? 'bg-amber-500/15 border border-amber-500/30' : 'bg-foreground/5 border border-border/10 grayscale opacity-40'}`}
       >
         {def.icon}
       </div>
@@ -23,14 +23,14 @@ export function BadgeCard({ badge, earned = false, compact = false }) {
       className={`p-3 rounded-xl border transition-all
         ${earned
           ? 'bg-amber-500/10 border-amber-500/30'
-          : 'bg-white/3 border-white/8 opacity-50'
+          : 'bg-foreground/3 border-border/8 opacity-50'
         }`}
     >
       <div className="flex items-start gap-2.5">
         <span className={`text-xl flex-shrink-0 ${!earned && 'grayscale'}`}>{def.icon}</span>
         <div className="min-w-0">
-          <p className={`text-xs font-bold truncate ${earned ? 'text-amber-300' : 'text-white/40'}`}>{def.label}</p>
-          <p className="text-white/30 text-[10px] mt-0.5 leading-tight">{def.description}</p>
+          <p className={`text-xs font-bold truncate ${earned ? 'text-amber-300' : 'text-foreground/65'}`}>{def.label}</p>
+          <p className="text-foreground/65 text-[10px] mt-0.5 leading-tight">{def.description}</p>
           {earned && badge?.awardedAt && (
             <p className="text-amber-500/60 text-[9px] mt-1">
               Earned {new Date(badge.awardedAt).toLocaleDateString()}
@@ -38,7 +38,7 @@ export function BadgeCard({ badge, earned = false, compact = false }) {
           )}
         </div>
         {!earned && (
-          <span className="ml-auto text-[9px] text-white/25 font-semibold bg-white/5 px-1.5 py-0.5 rounded-full flex-shrink-0">
+          <span className="ml-auto text-[9px] text-foreground/65 font-semibold bg-foreground/5 px-1.5 py-0.5 rounded-full flex-shrink-0">
             Locked
           </span>
         )}
@@ -64,9 +64,9 @@ export default function BadgesDisplay({ earnedBadges = [], compact = false }) {
     <div>
       <div className="flex items-center gap-2 mb-3">
         <Shield className="w-4 h-4 text-amber-400" />
-        <span className="text-white/70 text-sm font-semibold">
+        <span className="text-foreground/70 text-sm font-semibold">
           Badges
-          <span className="text-white/30 text-xs ml-1.5">({earnedIds.length}/{BADGES.length} earned)</span>
+          <span className="text-foreground/65 text-xs ml-1.5">({earnedIds.length}/{BADGES.length} earned)</span>
         </span>
       </div>
       <div className="space-y-2">

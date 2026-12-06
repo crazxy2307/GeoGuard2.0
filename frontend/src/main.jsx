@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './app/App';
 import './styles/globals.css';
+import './styles/mobile.css';
+import './styles/drawers.css';
+import 'mapbox-gl/dist/mapbox-gl.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,55 +24,3 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </QueryClientProvider>
   </React.StrictMode>
 );
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//Added a short explanatory comment block at the end of [frontend/src/main.jsx](/Users/krishtayal/GeoGuard2.0/frontend/src/main.jsx), describing the file as the React frontend entry point, React Query setup, and app render target.

@@ -2,6 +2,7 @@ const passport = require('passport');
 const { Strategy: JwtStrategy, ExtractJwt } = require('passport-jwt');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/user');
+const { BrowserStateStore } = require('../services/oauthFlow');
 const { sendWelcomeEmail, sendLoginEmail } = require('../services/email.service');
 
 const configurePassport = () => {
@@ -30,6 +31,7 @@ const configurePassport = () => {
           clientID: process.env.GOOGLE_CLIENT_ID,
           clientSecret: process.env.GOOGLE_CLIENT_SECRET,
           callbackURL: process.env.GOOGLE_CALLBACK_URL,
+          store: new BrowserStateStore(),
         },
         async (accessToken, refreshToken, profile, done) => {
           try {
@@ -37,6 +39,7 @@ const configurePassport = () => {
             let user = await User.findOne({ $or: [{ googleId: profile.id }, { email }] });
 
             if (user) {
+              if (!user.isActive) return done(null, false);
               user.googleId = profile.id;
               user.avatarUrl = user.avatarUrl || profile.photos[0]?.value;
               await user.save();

@@ -17,8 +17,8 @@ export default function GlassCard({ children, className, hover = false, animate 
       onClick={onClick}
       style={style}
       className={cn(
-        'bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] rounded-2xl shadow-card',
-        hover && 'cursor-pointer hover:bg-white/[0.07] hover:border-white/[0.15] hover:shadow-card-hover transition-all duration-300',
+        'bg-foreground/[0.04] backdrop-blur-xl border border-border/[0.08] rounded-2xl shadow-card',
+        hover && 'cursor-pointer hover:bg-foreground/[0.07] hover:border-border/[0.15] hover:shadow-card-hover transition-all duration-300',
         className
       )}
       {...motionProps}

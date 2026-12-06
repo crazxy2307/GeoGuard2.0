@@ -1,16 +1,21 @@
+import AppDrawer from '../ui/AppDrawer';
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ThumbsUp, ThumbsDown, MapPin, Clock, User, Shield, Eye, EyeOff, Play, ChevronLeft, ChevronRight, Brain, RefreshCw, Trash2, MessageSquare, Send, CornerDownRight, Flag } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, MapPin, Clock, User, Shield, Eye, EyeOff, ChevronLeft, ChevronRight, Brain, RefreshCw, Trash2, MessageSquare, Send, CornerDownRight, Flag } from "lucide-react";
 import { SeverityBadge, CategoryBadge } from '../ui/Badge';
 import { getCategory, timeAgo } from '../../utils/helpers';
 import { useVoteIncident, useConfirmIncident, useDeleteIncident } from '../../hooks/useIncidents';
 import { useCreateComment, useDeleteComment, useEditComment, useFlagComment, useIncidentComments, useModerateComment } from '../../hooks/useIncidentComments';
 import useAppStore from '../../store/useAppStore';
-import { getOptimizedUrl } from '../../utils/helpers';
+import { incidentsApi } from '../../services/api';
+import useSafetyStore from '../../store/useSafetyStore';
+
 
 /* ── Media viewer ────────────────────────────────────────── */
 function MediaGallery({ mediaMeta = [], mediaUrls = [] }) {
   const [idx, setIdx] = useState(0);
+  const { lowData, quality } = useSafetyStore();
+  const low = lowData === 'on' || lowData === 'auto' && quality !== 'strong';
   const [revealed, setRevealed] = useState({});
 
   // Build unified media list
@@ -21,42 +26,31 @@ function MediaGallery({ mediaMeta = [], mediaUrls = [] }) {
   if (!items.length) return null;
 
   const current = items[idx];
-  const isHidden = current.isSensitive && !revealed[idx];
+  const isHidden = (current.isSensitive || low) && !revealed[idx];
 
   return (
     <div className="space-y-2">
       <div className="micro-label flex items-center gap-2">
         MEDIA EVIDENCE
-        <span className="text-white/30">({items.length} file{items.length > 1 ? 's' : ''})</span>
+        <span className="text-foreground/65">({items.length} file{items.length > 1 ? 's' : ''})</span>
       </div>
 
       {/* Main viewer */}
-      <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-video">
-        {current.type === 'video' ? (
-          <div className="w-full h-full flex items-center justify-center bg-black/40">
-            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-              <Play className="w-5 h-5 text-white ml-0.5" />
-            </div>
-          </div>
-        ) : (
-          <img
-            src={current.thumbnail || current.url}
-            alt="incident media"
-            className={`w-full h-full object-cover transition-all duration-300 ${isHidden ? 'blur-xl scale-105' : ''}`}
-          />
-        )}
+      <div className="relative rounded-xl overflow-hidden bg-foreground/5 aspect-video">
+        {isHidden ? <div className="w-full h-full bg-surface-2" /> : current.type === 'audio' ? <audio aria-label="Incident audio recording" controls preload="none" src={current.url} className="w-full h-full" /> : current.type === 'video' ? <video aria-label="Incident video" controls preload="none" src={current.url} className="w-full h-full" /> : <img loading="lazy" src={current.thumbnail || current.url} alt="Incident evidence, unverified" className="w-full h-full object-cover" />}
+
 
         {/* Blur overlay / reveal */}
-        {current.isSensitive && (
+        {(current.isSensitive || low) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
             {isHidden ? (
               <>
                 <span className="text-xs text-red-300 bg-red-500/20 border border-red-500/30 px-2 py-0.5 rounded-full">
-                  Sensitive Content
+                  Unreviewed media / data saving
                 </span>
                 <button
                   onClick={() => setRevealed(r => ({ ...r, [idx]: true }))}
-                  className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white bg-black/40 px-3 py-1.5 rounded-xl transition-all"
+                  className="flex items-center gap-1.5 text-xs text-foreground/70 hover:text-foreground bg-black/40 px-3 py-1.5 rounded-xl transition-all"
                 >
                   <Eye className="w-3.5 h-3.5" /> Click to reveal
                 </button>
@@ -64,7 +58,7 @@ function MediaGallery({ mediaMeta = [], mediaUrls = [] }) {
             ) : (
               <button
                 onClick={() => setRevealed(r => ({ ...r, [idx]: false }))}
-                className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/50 flex items-center justify-center text-white/60 hover:text-white"
+                className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/50 flex items-center justify-center text-foreground/60 hover:text-foreground"
               >
                 <EyeOff className="w-3.5 h-3.5" />
               </button>
@@ -76,12 +70,12 @@ function MediaGallery({ mediaMeta = [], mediaUrls = [] }) {
         {items.length > 1 && (
           <>
             <button onClick={() => setIdx(i => Math.max(0, i - 1))}
-              className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-black/50 flex items-center justify-center text-white/80 hover:text-white disabled:opacity-30"
+              className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-black/50 flex items-center justify-center text-foreground/80 hover:text-foreground disabled:opacity-30"
               disabled={idx === 0}>
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button onClick={() => setIdx(i => Math.min(items.length - 1, i + 1))}
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-black/50 flex items-center justify-center text-white/80 hover:text-white disabled:opacity-30"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-black/50 flex items-center justify-center text-foreground/80 hover:text-foreground disabled:opacity-30"
               disabled={idx === items.length - 1}>
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -97,9 +91,9 @@ function MediaGallery({ mediaMeta = [], mediaUrls = [] }) {
               key={i}
               onClick={() => setIdx(i)}
               className={`w-12 h-9 rounded-lg overflow-hidden border-2 transition-all
-                ${i === idx ? 'border-primary scale-105' : 'border-white/15 hover:border-white/30'}`}
+                ${i === idx ? 'border-primary scale-105' : 'border-border/15 hover:border-border/30'}`}
             >
-              <img src={m.thumbnail || m.url} alt="" className={`w-full h-full object-cover ${m.isSensitive ? 'blur-sm' : ''}`} />
+              <span className="text-xs text-foreground">{m.type || 'Media'} {i + 1}</span>
             </button>
           ))}
         </div>
@@ -115,14 +109,14 @@ function AiConfidence({ score, riskLevel }) {
   const color = riskLevel === 'high' ? '#ef4444' : riskLevel === 'medium' ? '#f59e0b' : '#10b981';
 
   return (
-    <div className="flex items-center gap-2 bg-white/5 rounded-xl p-2.5">
+    <div className="flex items-center gap-2 bg-foreground/5 rounded-xl p-2.5">
       <Brain className="w-3.5 h-3.5 text-primary flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-0.5">
           <span className="micro-label">AI CONFIDENCE</span>
           <span className="text-[10px] font-bold" style={{ color }}>{pct}%</span>
         </div>
-        <div className="h-1 bg-white/10 rounded-full overflow-hidden">
+        <div className="h-1 bg-foreground/10 rounded-full overflow-hidden">
           <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
         </div>
       </div>
@@ -170,18 +164,18 @@ function CommentItem({
   const canModerate = ['moderator', 'admin'].includes(currentUser?.role);
 
   return (
-    <div className={`rounded-xl border border-white/10 bg-white/5 p-2.5 ${isReply ? 'ml-5 mt-2' : ''}`}>
+    <div className={`rounded-xl border border-border/10 bg-foreground/5 p-2.5 ${isReply ? 'ml-5 mt-2' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-[11px] text-white/80 font-semibold truncate">{comment.userId?.name || 'Anonymous'}</div>
-          <div className="text-[10px] text-white/35">{timeAgo(comment.createdAt)}</div>
+          <div className="text-[11px] text-foreground/80 font-semibold truncate">{comment.userId?.name || 'Anonymous'}</div>
+          <div className="text-[10px] text-foreground/65">{timeAgo(comment.createdAt)}</div>
         </div>
         {comment._pending && <span className="text-[9px] text-amber-300">Sending...</span>}
       </div>
 
-      <div className="text-xs text-white/75 mt-1.5 leading-relaxed">
+      <div className="text-xs text-foreground/75 mt-1.5 leading-relaxed">
         {comment.isHidden ? (
-          <span className="italic text-white/40">
+          <span className="italic text-foreground/65">
             {comment.hiddenReason ? `Comment hidden: ${comment.hiddenReason}` : 'Comment hidden by moderation.'}
           </span>
         ) : (
@@ -190,7 +184,7 @@ function CommentItem({
       </div>
 
       {!comment.isHidden && (
-        <div className="mt-2 flex items-center gap-3 text-[10px] text-white/45">
+        <div className="mt-2 flex items-center gap-3 text-[10px] text-foreground/65">
           {isAuthenticated && !isReply && (
             <button
               onClick={() => onReply(comment)}
@@ -244,6 +238,16 @@ function CommentItem({
 
 /* ── Main component ──────────────────────────────────────── */
 export default function IncidentDetailPanel({ onClose }) {
+  const selectedId = useAppStore(state => state.selectedIncident?.id || state.selectedIncident?._id);
+  useEffect(() => {
+    if (!selectedId || navigator.onLine === false) return;
+    let active = true;
+    incidentsApi.getById(selectedId).then(result => {
+      const state = useAppStore.getState();
+      if (active && result.incident && String(state.selectedIncident?.id || state.selectedIncident?._id) === String(selectedId)) state.setSelectedIncident({ ...state.selectedIncident, ...result.incident });
+    }).catch(() => { /* Retain the timestamped compact snapshot when details are unavailable. */ });
+    return () => { active = false; };
+  }, [selectedId]);
   // Read directly from store so optimistic updates are reflected instantly
   const incident = useAppStore((s) => s.selectedIncident);
   const { isAuthenticated, user } = useAppStore();
@@ -276,7 +280,7 @@ export default function IncidentDetailPanel({ onClose }) {
     return comments.reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
   }, [incident?.commentCount, comments]);
 
-  const isOwner = user && incident && 
+  const isOwner = user && incident &&
     (incident.userId?._id === user._id || incident.userId === user._id || incident.userId === user.id);
 
   const handleVote = (voteType) => {
@@ -321,24 +325,17 @@ export default function IncidentDetailPanel({ onClose }) {
   };
 
   return (
-    <AnimatePresence>
-      {incident && (
-        <motion.div
-          initial={{ opacity: 0, x: 50 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 50 }}
-          transition={{ duration: 0.3, ease: 'easeOut' }}
-          className="absolute top-4 right-4 w-80 z-30 pointer-events-auto"
-        >
-          <div className="bg-surface/97 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-card overflow-hidden max-h-[calc(100vh-5rem)] flex flex-col">
+    <AppDrawer open={!!incident} onClose={onClose} label="details">
+      {incident && <>
+          <div className="drawer-surface bg-surface border border-border/10 rounded-2xl shadow-card overflow-hidden max-h-[calc(100vh-5rem)] flex flex-col">
             {/* Header */}
-            <div className="relative p-4 border-b border-white/8 flex-shrink-0"
+            <div className="relative p-4 border-b border-border/8 flex-shrink-0"
               style={{ background: `linear-gradient(135deg, ${cat?.color || '#3B82F6'}18, transparent)` }}>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
                   <span className="text-2xl">{cat?.icon || '📍'}</span>
                   <div className="min-w-0">
-                    <h3 className="text-white font-bold text-sm truncate">{incident.title}</h3>
+                    <h3 className="text-foreground font-bold text-sm truncate">{incident.title}</h3>
                     <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                       <CategoryBadge {...cat} />
                       <SeverityBadge severity={incident.severity} />
@@ -350,9 +347,7 @@ export default function IncidentDetailPanel({ onClose }) {
                     </div>
                   </div>
                 </div>
-                <button onClick={onClose} className="text-white/40 hover:text-white transition-colors flex-shrink-0">
-                  <X className="w-5 h-5" />
-                </button>
+
               </div>
             </div>
 
@@ -360,15 +355,15 @@ export default function IncidentDetailPanel({ onClose }) {
             <div className="overflow-y-auto scrollbar-thin flex-1 p-4 space-y-3">
               {/* Meta row */}
               <div className="grid grid-cols-2 gap-1.5">
-                <div className="flex items-center gap-1.5 text-white/50 text-xs">
+                <div className="flex items-center gap-1.5 text-foreground/65 text-xs">
                   <MapPin className="w-3 h-3 flex-shrink-0" />
                   <span className="truncate">{incident.address || incident.city || 'Unknown'}</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-white/50 text-xs">
+                <div className="flex items-center gap-1.5 text-foreground/65 text-xs">
                   <Clock className="w-3 h-3 flex-shrink-0" />
                   <span>{timeAgo(incident.created_at || incident.createdAt)}</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-white/50 text-xs col-span-2">
+                <div className="flex items-center gap-1.5 text-foreground/65 text-xs col-span-2">
                   <User className="w-3 h-3 flex-shrink-0" />
                   <span className="truncate">{incident.reporter_name || 'Anonymous'}</span>
                   {incident.reporter_trust && (
@@ -380,14 +375,14 @@ export default function IncidentDetailPanel({ onClose }) {
               </div>
 
               {/* Last updated */}
-              <div className="text-[9px] text-white/25 flex items-center gap-1">
+              <div className="text-[9px] text-foreground/65 flex items-center gap-1">
                 <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
                 Updated {timeAgo(incident.updatedAt || incident.created_at)}
               </div>
 
               {/* Description */}
               {incident.description && (
-                <p className="text-white/70 text-xs leading-relaxed border-l-2 border-white/10 pl-3">
+                <p className="text-foreground/70 text-xs leading-relaxed border-l-2 border-border/10 pl-3">
                   {incident.description}
                 </p>
               )}
@@ -416,9 +411,9 @@ export default function IncidentDetailPanel({ onClose }) {
               )}
 
               {/* Comments */}
-              <div className="space-y-2 pt-2 border-t border-white/8">
+              <div className="space-y-2 pt-2 border-t border-border/8">
                 <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] text-white/70 font-semibold">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] text-foreground/70 font-semibold">
                     <MessageSquare className="w-3.5 h-3.5" />
                     Comments ({commentCount})
                   </div>
@@ -426,7 +421,7 @@ export default function IncidentDetailPanel({ onClose }) {
 
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {comments.length === 0 && (
-                    <div className="text-[11px] text-white/35">No comments yet. Share an update to help others.</div>
+                    <div className="text-[11px] text-foreground/65">No comments yet. Share an update to help others.</div>
                   )}
 
                   {comments.map((comment) => (
@@ -476,7 +471,7 @@ export default function IncidentDetailPanel({ onClose }) {
                     {replyTo && (
                       <div className="text-[10px] text-primary flex items-center justify-between">
                         <span>Replying to {replyTo.userId?.name || 'user'}</span>
-                        <button onClick={() => setReplyTo(null)} className="text-white/45 hover:text-white/75">Cancel</button>
+                        <button onClick={() => setReplyTo(null)} className="text-foreground/65 hover:text-foreground/75">Cancel</button>
                       </div>
                     )}
                     <div className="flex items-center gap-1.5">
@@ -490,7 +485,7 @@ export default function IncidentDetailPanel({ onClose }) {
                           }
                         }}
                         placeholder={replyTo ? 'Write a reply...' : 'Add a comment...'}
-                        className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/35 outline-none focus:border-primary/40"
+                        className="flex-1 bg-foreground/5 border border-border/10 rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-foreground/65 outline-none focus:border-primary/40"
                         maxLength={500}
                       />
                       <button
@@ -502,24 +497,25 @@ export default function IncidentDetailPanel({ onClose }) {
                       </button>
                     </div>
                     {editingComment && (
-                      <div className="flex items-center justify-between text-[10px] text-white/40">
+                      <div className="flex items-center justify-between text-[10px] text-foreground/65">
                         <span>Editing comment</span>
-                        <button onClick={() => { setEditingComment(null); setCommentText(''); }} className="hover:text-white/70">Cancel edit</button>
+                        <button onClick={() => { setEditingComment(null); setCommentText(''); }} className="hover:text-foreground/70">Cancel edit</button>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <p className="text-[10px] text-white/35">Sign in to join incident discussion.</p>
+                  <p className="text-[10px] text-foreground/65">Sign in to join incident discussion.</p>
                 )}
               </div>
 
               {/* ── Votes ─────────────────────────────────── */}
-              <div className="flex items-center gap-2 pt-2 border-t border-white/8">
+              <div className="flex items-center gap-2 pt-2 border-t border-border/8">
                 {/* Upvote */}
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   onClick={() => handleVote('up')}
-                  disabled={!isAuthenticated}
+                  aria-label="Upvote report"
+                  disabled={!isAuthenticated || voteMutation.isPending}
                   className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl font-semibold text-xs transition-all duration-200
                     disabled:opacity-50 disabled:cursor-not-allowed
                     ${incident._userVote === 'up'
@@ -542,7 +538,8 @@ export default function IncidentDetailPanel({ onClose }) {
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   onClick={() => handleVote('down')}
-                  disabled={!isAuthenticated}
+                  aria-label="Downvote report"
+                  disabled={!isAuthenticated || voteMutation.isPending}
                   className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl font-semibold text-xs transition-all duration-200
                     disabled:opacity-50 disabled:cursor-not-allowed
                     ${incident._userVote === 'down'
@@ -616,12 +613,11 @@ export default function IncidentDetailPanel({ onClose }) {
               )}
 
               {!isAuthenticated && (
-                <p className="text-center text-white/30 text-[9px]">Sign in to vote or confirm</p>
+                <p className="text-center text-foreground/65 text-[9px]">Sign in to vote or confirm</p>
               )}
             </div>
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </>}
+    </AppDrawer>
   );
 }

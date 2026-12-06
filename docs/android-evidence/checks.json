@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-05",
+  "conditions": "Physical Android Chrome through USB localhost forwarding. Synthetic loopback API, no live database, no Mapbox token, no SMS/voice/push dispatch.",
+  "checks": [
+    {
+      "name": "device viewport and secure context",
+      "width": 360,
+      "height": 705,
+      "dpr": 3,
+      "secure": true,
+      "overflow": false,
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36"
+    },
+    {
+      "name": "active service worker controls phone page",
+      "pass": true
+    },
+    {
+      "name": "SOS opens confirmation and cancels without dispatch",
+      "pass": true
+    },
+    {
+      "name": "manual fallback accepts zero coordinates and labels accuracy unknown",
+      "pass": true
+    },
+    {
+      "name": "Hindi essential settings switch on device",
+      "pass": true
+    },
+    {
+      "name": "browser location state",
+      "note": "Precise coordinates intentionally not captured. Physical GPS accuracy/background behavior require user observation."
+    },
+    {
+      "name": "phone reloads cached application after USB preview forwarding removed",
+      "pass": true
+    },
+    {
+      "name": "phone report and safety pack survive unavailable backend and reload",
+      "pass": true
+    },
+    {
+      "name": "restored USB preview submits queued report exactly once to synthetic server",
+      "pass": true
+    }
+  ]
+}

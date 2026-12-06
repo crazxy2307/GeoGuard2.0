@@ -1,6 +1,7 @@
+import AppDrawer from '../../components/ui/AppDrawer';
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Newspaper, ExternalLink, Search, RefreshCw, Wifi } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Newspaper, ExternalLink, Search, RefreshCw, Wifi } from 'lucide-react';
 import { useNews } from '../../hooks/useNews';
 import { timeAgo } from '../../utils/helpers';
 
@@ -23,7 +24,7 @@ function NewsCard({ article }) {
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group bg-white/4 hover:bg-white/7 border border-white/8 hover:border-white/14
+      className="group bg-foreground/4 hover:bg-foreground/7 border border-border/8 hover:border-border/14
                  rounded-xl p-3.5 transition-all duration-200 cursor-pointer"
       onClick={() => !isDemo && window.open(article.url, '_blank', 'noopener')}
     >
@@ -32,22 +33,22 @@ function NewsCard({ article }) {
           <img
             src={article.image}
             alt=""
-            className="w-14 h-14 rounded-lg object-cover flex-shrink-0 bg-white/5"
+            className="w-14 h-14 rounded-lg object-cover flex-shrink-0 bg-foreground/5"
             onError={(e) => { e.target.style.display = 'none'; }}
           />
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-white text-xs font-semibold leading-snug line-clamp-2 group-hover:text-white/90">
+            <p className="text-foreground text-xs font-semibold leading-snug line-clamp-2 group-hover:text-foreground/90">
               {article.title}
             </p>
             {!isDemo && (
-              <ExternalLink className="w-3 h-3 text-white/30 group-hover:text-white/60 flex-shrink-0 mt-0.5 transition-colors" />
+              <ExternalLink className="w-3 h-3 text-foreground/65 group-hover:text-foreground/60 flex-shrink-0 mt-0.5 transition-colors" />
             )}
           </div>
 
           {article.description && (
-            <p className="text-white/50 text-[11px] leading-relaxed mt-1 line-clamp-2">
+            <p className="text-foreground/65 text-[11px] leading-relaxed mt-1 line-clamp-2">
               {article.description}
             </p>
           )}
@@ -56,8 +57,8 @@ function NewsCard({ article }) {
             <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full border ${cat.bg} ${cat.text} ${cat.border}`}>
               {article.category}
             </span>
-            <span className="text-white/30 text-[10px]">{article.source}</span>
-            <span className="text-white/25 text-[10px] ml-auto">
+            <span className="text-foreground/65 text-[10px]">{article.source}</span>
+            <span className="text-foreground/65 text-[10px] ml-auto">
               {timeAgo(article.publishedAt)}
             </span>
           </div>
@@ -86,31 +87,17 @@ export default function NewsPanel({ open, onClose }) {
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 0.45 }} exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black z-40"
-          />
-          <motion.div
-            initial={{ opacity: 0, x: 380 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 380 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed right-0 top-0 h-full w-96 z-50 flex flex-col"
-          >
-            <div className="flex flex-col h-full bg-surface/98 backdrop-blur-2xl border-l border-white/10 shadow-card">
+    <AppDrawer open={open} onClose={onClose} label="news">
+            <div className="flex flex-col h-full drawer-surface bg-surface border-l border-border/10 shadow-card">
               {/* Header */}
-              <div className="flex items-center justify-between p-5 border-b border-white/8 flex-shrink-0">
+              <div className="flex items-center justify-between p-5 border-b border-border/8 flex-shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
                     <Newspaper className="w-4 h-4 text-primary" />
                   </div>
                   <div>
-                    <h2 className="text-white font-bold text-sm">Safety News</h2>
-                    <p className="text-white/40 text-xs capitalize">{data?.resolvedCity || activeCity}</p>
+                    <h2 className="text-foreground font-bold text-sm">Safety News</h2>
+                    <p className="text-foreground/65 text-xs capitalize">{data?.resolvedCity || activeCity}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -123,26 +110,24 @@ export default function NewsPanel({ open, onClose }) {
                     whileTap={{ scale: 0.9 }}
                     onClick={() => refetch()}
                     disabled={isFetching}
-                    className="text-white/40 hover:text-white transition-colors"
+                    className="text-foreground/65 hover:text-foreground transition-colors"
                   >
                     <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
                   </motion.button>
-                  <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
+
                 </div>
               </div>
 
               {/* City search */}
               <div className="px-5 pt-4 pb-3 flex-shrink-0">
                 <form onSubmit={handleCitySearch} className="flex gap-2">
-                  <div className="flex-1 flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
-                    <Search className="w-3.5 h-3.5 text-white/40 flex-shrink-0" />
+                  <div className="flex-1 flex items-center gap-2 bg-foreground/5 border border-border/10 rounded-xl px-3 py-2">
+                    <Search className="w-3.5 h-3.5 text-foreground/65 flex-shrink-0" />
                     <input
                       value={cityInput}
                       onChange={(e) => setCityInput(e.target.value)}
                       placeholder="Search city (e.g. New York)"
-                      className="flex-1 bg-transparent text-xs text-white placeholder-white/30 outline-none"
+                      className="flex-1 bg-transparent text-xs text-foreground placeholder-foreground/65 outline-none"
                     />
                   </div>
                   <button
@@ -163,7 +148,7 @@ export default function NewsPanel({ open, onClose }) {
                     className={`flex-shrink-0 text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all ${
                       activeTab === tab
                         ? 'bg-primary/20 text-primary border border-primary/30'
-                        : 'text-white/50 hover:text-white hover:bg-white/5'
+                        : 'text-foreground/65 hover:text-foreground hover:bg-foreground/5'
                     }`}
                   >
                     {tab}
@@ -176,18 +161,18 @@ export default function NewsPanel({ open, onClose }) {
                 {isLoading && (
                   <div className="flex items-center justify-center py-12 gap-3">
                     <Wifi className="w-5 h-5 text-primary animate-pulse" />
-                    <span className="text-white/50 text-sm">Fetching safety news...</span>
+                    <span className="text-foreground/65 text-sm">Fetching safety news...</span>
                   </div>
                 )}
 
                 {isError && !isLoading && (
-                  <div className="text-center py-8 text-white/40 text-sm">
+                  <div className="text-center py-8 text-foreground/65 text-sm">
                     Failed to load news. Try again.
                   </div>
                 )}
 
                 {!isLoading && filtered.length === 0 && (
-                  <div className="text-center py-8 text-white/40 text-sm">
+                  <div className="text-center py-8 text-foreground/65 text-sm">
                     No {activeTab.toLowerCase() === 'all' ? '' : `${activeTab.toLowerCase()} `}news found.
                   </div>
                 )}
@@ -199,16 +184,13 @@ export default function NewsPanel({ open, onClose }) {
 
               {/* Footer */}
               {isDemo && (
-                <div className="px-5 py-3 border-t border-white/8 flex-shrink-0">
-                  <p className="text-[10px] text-white/30 text-center">
-                    Add <span className="text-white/50 font-mono">GNEWS_API_KEY</span> to backend .env for live news
+                <div className="px-5 py-3 border-t border-border/8 flex-shrink-0">
+                  <p className="text-[10px] text-foreground/65 text-center">
+                    Add <span className="text-foreground/65 font-mono">GNEWS_API_KEY</span> to backend .env for live news
                   </p>
                 </div>
               )}
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </AppDrawer>
   );
 }

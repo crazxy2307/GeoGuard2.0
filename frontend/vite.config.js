@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import pwa from './build/pwa.js';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pwa()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -13,11 +14,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: process.env.GEOGUARD_PROXY_TARGET || 'http://localhost:5000',
         changeOrigin: true,
       },
       '/socket.io': {
-        target: 'http://localhost:5000',
+        target: process.env.GEOGUARD_PROXY_TARGET || 'http://localhost:5000',
         ws: true,
         changeOrigin: true,
       },
@@ -27,6 +28,7 @@ export default defineConfig({
     include: ['mapbox-gl'],
   },
   build: {
+    target: 'es2020',
     sourcemap: true,
     rollupOptions: {
       output: {

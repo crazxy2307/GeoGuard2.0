@@ -1,3 +1,4 @@
+import AppDrawer from '../../components/ui/AppDrawer';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Shield, Users, AlertTriangle, CheckCircle, XCircle, Eye, EyeOff, ChevronRight, Activity, Search, Trash2, Edit3, BellRing } from 'lucide-react';
@@ -25,13 +26,13 @@ const adminApi = {
 
 function StatCard({ label, value, icon: Icon, color }) {
   return (
-    <div className="bg-white/4 border border-white/8 rounded-xl p-3 flex items-center gap-3">
+    <div className="bg-foreground/4 border border-border/8 rounded-xl p-3 flex items-center gap-3">
       <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${color}20`, border: `1px solid ${color}30` }}>
         <Icon className="w-4 h-4" style={{ color }} />
       </div>
       <div>
-        <div className="text-xl font-black text-white">{value ?? '—'}</div>
-        <div className="text-white/40 text-[10px]">{label}</div>
+        <div className="text-xl font-black text-foreground">{value ?? '—'}</div>
+        <div className="text-foreground/65 text-[10px]">{label}</div>
       </div>
     </div>
   );
@@ -40,17 +41,17 @@ function StatCard({ label, value, icon: Icon, color }) {
 function IncidentRow({ incident, onVerify, onToggle, onDelete, verifyLoading, toggleLoading, deleteLoading, isAdmin }) {
   const cat = getCategory(incident.category);
   return (
-    <div className="flex items-start gap-3 p-3 rounded-xl bg-white/3 border border-white/8 hover:bg-white/6 transition-all group">
+    <div className="flex items-start gap-3 p-3 rounded-xl bg-foreground/3 border border-border/8 hover:bg-foreground/6 transition-all group">
       <span className="text-lg flex-shrink-0">{cat?.icon || '📍'}</span>
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-white/90 text-xs font-semibold truncate">{incident.title}</p>
+          <p className="text-foreground/90 text-xs font-semibold truncate">{incident.title}</p>
           <SeverityBadge severity={incident.severity} className="flex-shrink-0 text-[9px] px-1.5 py-0.5" />
         </div>
         <div className="flex items-center gap-3 mt-1 flex-wrap">
-          <span className="text-white/40 text-[10px]">{incident.reporter_name || 'Anonymous'}</span>
-          <span className="text-white/40 text-[10px]">{timeAgo(incident.createdAt)}</span>
-          {incident.city && <span className="text-white/40 text-[10px]">{incident.city}</span>}
+          <span className="text-foreground/65 text-[10px]">{incident.reporter_name || 'Anonymous'}</span>
+          <span className="text-foreground/65 text-[10px]">{timeAgo(incident.createdAt)}</span>
+          {incident.city && <span className="text-foreground/65 text-[10px]">{incident.city}</span>}
           {incident.isVerified && <span className="text-emerald-400 text-[10px] font-semibold">✓ Verified</span>}
           {!incident.isActive && <span className="text-red-400 text-[10px] font-semibold">Hidden</span>}
         </div>
@@ -111,30 +112,30 @@ function UserRow({ user, onToggle, onRoleChange, onTrustChange, toggleLoading })
   };
 
   return (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-white/3 border border-white/8 hover:bg-white/6 transition-all group">
-      <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
+    <div className="flex items-center gap-3 p-3 rounded-xl bg-foreground/3 border border-border/8 hover:bg-foreground/6 transition-all group">
+      <div className="w-8 h-8 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground font-bold text-xs flex-shrink-0">
         {user.name?.[0]?.toUpperCase() || '?'}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <p className="text-white/90 text-xs font-semibold truncate">{user.name}</p>
+          <p className="text-foreground/90 text-xs font-semibold truncate">{user.name}</p>
           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full
             ${user.role === 'admin' ? 'bg-purple-500/20 text-purple-400' :
               user.role === 'moderator' ? 'bg-blue-500/20 text-blue-400' :
-              'bg-white/10 text-white/50'}`}>
+              'bg-foreground/10 text-foreground/65'}`}>
             {user.role}
           </span>
           {!user.isActive && <span className="text-red-400 text-[9px] font-bold">Banned</span>}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-white/40 text-[10px] truncate">{user.email}</span>
+          <span className="text-foreground/65 text-[10px] truncate">{user.email}</span>
           <span className="text-amber-400 text-[10px]">{user.points || 0} pts</span>
-          
+
           {editingTrust ? (
             <div className="flex items-center gap-1">
-               <input type="number" value={trustVal} onChange={e => setTrustVal(e.target.value)} className="w-12 text-[10px] bg-black/50 border border-white/20 rounded px-1 text-white" />
+               <input type="number" value={trustVal} onChange={e => setTrustVal(e.target.value)} className="w-12 text-[10px] bg-black/50 border border-border/20 rounded px-1 text-foreground" />
                <button onClick={submitTrust} className="text-emerald-400 hover:text-emerald-300"><CheckCircle className="w-3 h-3" /></button>
-               <button onClick={() => setEditingTrust(false)} className="text-white/40 hover:text-white/70"><X className="w-3 h-3" /></button>
+               <button onClick={() => setEditingTrust(false)} className="text-foreground/65 hover:text-foreground/70"><X className="w-3 h-3" /></button>
             </div>
           ) : (
             <span className="text-emerald-400 text-[10px] flex items-center gap-1 cursor-pointer hover:underline" onClick={() => setEditingTrust(true)} title="Edit Trust Score">
@@ -159,14 +160,14 @@ function UserRow({ user, onToggle, onRoleChange, onTrustChange, toggleLoading })
                 initial={{ opacity: 0, scale: 0.9, y: -5 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, y: -5 }}
-                className="absolute right-0 bottom-full mb-1 bg-surface/98 border border-white/15 rounded-xl shadow-card overflow-hidden z-10 min-w-[100px]"
+                className="absolute right-0 bottom-full mb-1 bg-surface border border-border/15 rounded-xl shadow-card overflow-hidden z-10 min-w-[100px]"
               >
                 {['user', 'moderator', 'admin'].map((role) => (
                   <button
                     key={role}
                     onClick={() => { onRoleChange(user._id, role); setRoleOpen(false); }}
-                    className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 transition-all
-                      ${user.role === role ? 'text-primary' : 'text-white/70'}`}
+                    className={`w-full text-left px-3 py-2 text-xs hover:bg-foreground/10 transition-all
+                      ${user.role === role ? 'text-primary' : 'text-foreground/70'}`}
                   >
                     {role}
                   </button>
@@ -199,20 +200,20 @@ function UserRow({ user, onToggle, onRoleChange, onTrustChange, toggleLoading })
 
 function SosRow({ alert, onResolve, resolveLoading }) {
   return (
-    <div className="flex items-start gap-3 p-3 rounded-xl bg-white/3 border border-red-500/20 hover:bg-white/6 transition-all">
+    <div className="flex items-start gap-3 p-3 rounded-xl bg-foreground/3 border border-red-500/20 hover:bg-foreground/6 transition-all">
       <div className="w-8 h-8 rounded-xl bg-red-500/20 flex items-center justify-center text-red-500 font-bold text-xs flex-shrink-0 animate-pulse">
         <BellRing className="w-4 h-4" />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <p className="text-white/90 text-xs font-semibold truncate">SOS from {alert.userName}</p>
+          <p className="text-foreground/90 text-xs font-semibold truncate">SOS from {alert.userName}</p>
           {alert.isResolved && <span className="text-emerald-400 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10">Resolved</span>}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-white/40 text-[10px]">{timeAgo(alert.createdAt)}</span>
-          <span className="text-white/50 text-[10px] truncate">{alert.lat.toFixed(4)}, {alert.lng.toFixed(4)}</span>
+          <span className="text-foreground/65 text-[10px]">{timeAgo(alert.createdAt)}</span>
+          <span className="text-foreground/65 text-[10px] truncate">{alert.lat.toFixed(4)}, {alert.lng.toFixed(4)}</span>
         </div>
-        {alert.message && <p className="text-white/60 text-[11px] mt-1">{alert.message}</p>}
+        {alert.message && <p className="text-foreground/60 text-[11px] mt-1">{alert.message}</p>}
       </div>
       <div className="flex items-center gap-1.5 flex-shrink-0">
         {!alert.isResolved && (
@@ -378,49 +379,30 @@ export default function AdminPanel({ open, onClose }) {
   ];
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed inset-4 md:inset-8 xl:inset-16 z-50 max-w-5xl mx-auto"
-          >
-            <div className="bg-surface/98 backdrop-blur-2xl border border-white/12 rounded-3xl shadow-card h-full flex flex-col overflow-hidden">
+    <AppDrawer open={open} onClose={onClose} label="admin" wide>
+            <div className="drawer-surface bg-surface border border-border/12 rounded-3xl shadow-card h-full flex flex-col overflow-hidden">
               {/* Header */}
-              <div className="flex items-center justify-between p-5 border-b border-white/8 flex-shrink-0">
+              <div className="flex items-center justify-between p-5 border-b border-border/8 flex-shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center">
                     <Shield className="w-5 h-5 text-purple-400" />
                   </div>
                   <div>
-                    <h2 className="text-white font-bold text-lg">Admin Workspace</h2>
-                    <p className="text-white/40 text-xs">Manage community safety & trust</p>
+                    <h2 className="text-foreground font-bold text-lg">Admin Workspace</h2>
+                    <p className="text-foreground/65 text-xs">Manage community safety & trust</p>
                   </div>
                 </div>
-                <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
-                  <X className="w-5 h-5" />
-                </button>
+
               </div>
 
               {/* Tabs */}
-              <div className="flex gap-1 p-3 border-b border-white/8 flex-shrink-0 overflow-x-auto scrollbar-hide">
+              <div className="flex gap-1 p-3 border-b border-border/8 flex-shrink-0 overflow-x-auto scrollbar-hide">
                 {TABS.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     onClick={() => setActiveTab(id)}
                     className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all flex-shrink-0
-                      ${activeTab === id ? 'bg-primary/20 text-primary border border-primary/30' : 'text-white/50 hover:text-white hover:bg-white/8'}`}
+                      ${activeTab === id ? 'bg-primary/20 text-primary border border-primary/30' : 'text-foreground/65 hover:text-foreground hover:bg-foreground/8'}`}
                   >
                     <Icon className="w-4 h-4" />
                     {label}
@@ -447,52 +429,52 @@ export default function AdminPanel({ open, onClose }) {
                     <div className="grid md:grid-cols-3 gap-4">
                       <button
                         onClick={() => setActiveTab('incidents')}
-                        className="flex items-center justify-between p-4 bg-white/4 border border-white/8 rounded-2xl hover:bg-white/7 hover:border-white/15 transition-all text-left"
+                        className="flex items-center justify-between p-4 bg-foreground/4 border border-border/8 rounded-2xl hover:bg-foreground/7 hover:border-border/15 transition-all text-left"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
                             <AlertTriangle className="w-5 h-5 text-amber-400" />
                           </div>
                           <div>
-                            <p className="text-white font-semibold text-sm">Moderate Incidents</p>
-                            <p className="text-white/40 text-xs">Verify, hide, or approve reports</p>
+                            <p className="text-foreground font-semibold text-sm">Moderate Incidents</p>
+                            <p className="text-foreground/65 text-xs">Verify, hide, or approve reports</p>
                           </div>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-white/30" />
+                        <ChevronRight className="w-4 h-4 text-foreground/65" />
                       </button>
 
                       {user?.role === 'admin' && (
                         <button
                           onClick={() => setActiveTab('users')}
-                          className="flex items-center justify-between p-4 bg-white/4 border border-white/8 rounded-2xl hover:bg-white/7 hover:border-white/15 transition-all text-left"
+                          className="flex items-center justify-between p-4 bg-foreground/4 border border-border/8 rounded-2xl hover:bg-foreground/7 hover:border-border/15 transition-all text-left"
                         >
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
                               <Users className="w-5 h-5 text-blue-400" />
                             </div>
                             <div>
-                              <p className="text-white font-semibold text-sm">Manage Users</p>
-                              <p className="text-white/40 text-xs">Roles, bans, and trust scores</p>
+                              <p className="text-foreground font-semibold text-sm">Manage Users</p>
+                              <p className="text-foreground/65 text-xs">Roles, bans, and trust scores</p>
                             </div>
                           </div>
-                          <ChevronRight className="w-4 h-4 text-white/30" />
+                          <ChevronRight className="w-4 h-4 text-foreground/65" />
                         </button>
                       )}
-                      
+
                       <button
                         onClick={() => setActiveTab('sos')}
-                        className="flex items-center justify-between p-4 bg-white/4 border border-white/8 rounded-2xl hover:bg-white/7 hover:border-white/15 transition-all text-left"
+                        className="flex items-center justify-between p-4 bg-foreground/4 border border-border/8 rounded-2xl hover:bg-foreground/7 hover:border-border/15 transition-all text-left"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center">
                             <BellRing className="w-5 h-5 text-red-400" />
                           </div>
                           <div>
-                            <p className="text-white font-semibold text-sm">SOS Alerts</p>
-                            <p className="text-white/40 text-xs">View and resolve emergencies</p>
+                            <p className="text-foreground font-semibold text-sm">SOS Alerts</p>
+                            <p className="text-foreground/65 text-xs">View and resolve emergencies</p>
                           </div>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-white/30" />
+                        <ChevronRight className="w-4 h-4 text-foreground/65" />
                       </button>
                     </div>
                   </div>
@@ -525,10 +507,10 @@ export default function AdminPanel({ open, onClose }) {
 
                         {incidentsData && (
                           <div className="flex items-center justify-between pt-4 mt-auto">
-                            <span className="text-white/40 text-xs">{incidentsData.total} total</span>
+                            <span className="text-foreground/65 text-xs">{incidentsData.total} total</span>
                             <div className="flex gap-2">
                               <Button variant="ghost" size="sm" onClick={() => setIncidentPage(p => Math.max(1, p - 1))} disabled={incidentPage <= 1}>Prev</Button>
-                              <span className="text-white/50 text-xs self-center">Page {incidentPage}</span>
+                              <span className="text-foreground/65 text-xs self-center">Page {incidentPage}</span>
                               <Button variant="ghost" size="sm" onClick={() => setIncidentPage(p => p + 1)} disabled={incidentPage * 10 >= incidentsData.total}>Next</Button>
                             </div>
                           </div>
@@ -542,7 +524,7 @@ export default function AdminPanel({ open, onClose }) {
                 {activeTab === 'users' && (
                   <div className="space-y-3 h-full flex flex-col">
                     <div className="relative shrink-0">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/65" />
                       <input
                         value={search}
                         onChange={(e) => { setSearch(e.target.value); setUserPage(1); }}
@@ -572,10 +554,10 @@ export default function AdminPanel({ open, onClose }) {
 
                         {usersData && (
                           <div className="flex items-center justify-between pt-4 mt-auto">
-                            <span className="text-white/40 text-xs">{usersData.total} total users</span>
+                            <span className="text-foreground/65 text-xs">{usersData.total} total users</span>
                             <div className="flex gap-2">
                               <Button variant="ghost" size="sm" onClick={() => setUserPage(p => Math.max(1, p - 1))} disabled={userPage <= 1}>Prev</Button>
-                              <span className="text-white/50 text-xs self-center">Page {userPage}</span>
+                              <span className="text-foreground/65 text-xs self-center">Page {userPage}</span>
                               <Button variant="ghost" size="sm" onClick={() => setUserPage(p => p + 1)} disabled={userPage * 10 >= usersData.total}>Next</Button>
                             </div>
                           </div>
@@ -584,7 +566,7 @@ export default function AdminPanel({ open, onClose }) {
                     )}
                   </div>
                 )}
-                
+
                 {/* SOS Alerts */}
                 {activeTab === 'sos' && (
                   <div className="space-y-3 h-full flex flex-col">
@@ -596,7 +578,7 @@ export default function AdminPanel({ open, onClose }) {
                       <div className="flex-1 flex flex-col justify-between overflow-y-auto">
                         <div className="space-y-3">
                         {(sosData?.alerts || []).length === 0 ? (
-                           <div className="text-center text-white/40 py-10">No SOS Alerts found</div>
+                           <div className="text-center text-foreground/65 py-10">No SOS Alerts found</div>
                         ) : (
                           (sosData?.alerts || []).map((alert) => (
                             <SosRow
@@ -611,10 +593,10 @@ export default function AdminPanel({ open, onClose }) {
 
                         {sosData && sosData.total > 0 && (
                           <div className="flex items-center justify-between pt-4 mt-auto">
-                            <span className="text-white/40 text-xs">{sosData.total} total SOS</span>
+                            <span className="text-foreground/65 text-xs">{sosData.total} total SOS</span>
                             <div className="flex gap-2">
                               <Button variant="ghost" size="sm" onClick={() => setSosPage(p => Math.max(1, p - 1))} disabled={sosPage <= 1}>Prev</Button>
-                              <span className="text-white/50 text-xs self-center">Page {sosPage}</span>
+                              <span className="text-foreground/65 text-xs self-center">Page {sosPage}</span>
                               <Button variant="ghost" size="sm" onClick={() => setSosPage(p => p + 1)} disabled={sosPage * 10 >= sosData.total}>Next</Button>
                             </div>
                           </div>
@@ -625,9 +607,6 @@ export default function AdminPanel({ open, onClose }) {
                 )}
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </AppDrawer>
   );
 }
