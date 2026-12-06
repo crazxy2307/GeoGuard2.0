@@ -50,7 +50,7 @@ const IncidentFeedItem = forwardRef(({ incident, onClick, index }, ref) => {
           </span>
           <span className="micro-label flex items-center gap-0.5">
             <Clock className="w-2.5 h-2.5 opacity-60" />
-            {timeAgo(incident.created_at)}
+            {timeAgo(incident.created_at || incident.createdAt)}
           </span>
         </div>
       </div>

@@ -93,4 +93,10 @@ export const predictionApi = {
   ask:        (data)   => api.post('/prediction/ask', data),
 };
 
+export const routesApi = {
+  getCorridor: (params) => api.get('/routes/corridor', { params }),
+  evaluate: (data) => api.post('/routes/evaluate', data),
+  getSafe: (data) => api.post('/routes/safe', data),
+};
+
 export default api;

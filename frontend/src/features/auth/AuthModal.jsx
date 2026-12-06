@@ -30,7 +30,10 @@ export default function AuthModal({ open, onClose }) {
       } else {
         if (step === 'form') {
           // Request OTP
-          await authApi.sendVerification({ email: form.email });
+          const res = await authApi.sendVerification({ email: form.email });
+          if (res?.devOtp) {
+            setOtp(res.devOtp);
+          }
           setStep('otp');
         } else {
           // Submit OTP and Register

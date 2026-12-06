@@ -198,3 +198,13 @@ test('CORS uses the explicit app return-origin allowlist and does not grant brow
   const denied = await request(app).get('/health').set('Origin', 'https://attacker.invalid').expect(200);
   assert.equal(denied.headers['access-control-allow-origin'], undefined);
 });
+
+test('merged corridor routes use isolated regional records and reject missing coordinate values', async () => {
+  const row = await Incident.create({ userId: user._id, title: 'Corridor tree', category: 'hazard', severity: 5, location: { type: 'Point', coordinates: [.037, 0] } });
+  const corridor = await request(app).get('/api/routes/corridor').query({ originLng: 0, originLat: 0, destLng: .1, destLat: 0 }).expect(200);
+  assert.ok(corridor.body.incidents.some(item => item.id === String(row._id)));
+  assert.equal(corridor.body.incidents[0].userId, undefined);
+  await request(app).post('/api/routes/evaluate').send({ origin: [null, 0], destination: [.1, 0] }).expect(400);
+  const result = await request(app).post('/api/routes/evaluate').send({ origin: [0, 0], destination: [.1, 0], candidateRoutes: [{ geometry: { type: 'LineString', coordinates: [[0,0],[.1,0]] }, duration: 600, distance: 10000 }] }).expect(200);
+  assert.ok(result.body.fast.hazardCount >= 1);
+});

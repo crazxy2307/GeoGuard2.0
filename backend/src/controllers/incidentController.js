@@ -99,7 +99,10 @@ const createIncident = async (req, res) => {
     // Synchronous text validation to block gibberish and spam immediately
     const textValidation = await validateIncidentText(category, title, description);
     if (textValidation && textValidation.is_spam) {
-      return res.status(400).json({ error: textValidation.reason || 'Your report contains gibberish or spam.' });
+      return res.status(400).json({
+        error: textValidation.reason || 'Your report did not pass text verification.',
+        verification: textValidation,
+      });
     }
 
     // Thumbnail from first media item
@@ -124,6 +127,9 @@ const createIncident = async (req, res) => {
       mediaPending: req.body.mediaPending === true,
       isFake: false,
       isActive: true,
+      metadata: {
+        textVerification: textValidation || null,
+      },
     });
 
     if (req.user) {
@@ -138,16 +144,24 @@ const createIncident = async (req, res) => {
     await emitIncident(req.io, 'new_incident', plain);
     res.status(201).json({ incident: plain });
 
-    // Background asynchronous AI verification
+    // Background asynchronous AI verification (including Gemini Vision + location verification)
     (async () => {
       try {
         const aiResult = await verifyIncident({
           category,
+          title,
           description,
           severity: parseInt(severity),
           mediaUrls: mediaUrls || [],
+          mediaMeta: mediaMeta || [],
           timestamp: new Date(),
-          location: { lng: parseFloat(lng), lat: parseFloat(lat) },
+          location: {
+            lng: parseFloat(lng),
+            lat: parseFloat(lat),
+            address,
+            city,
+            country,
+          },
         }).catch(() => null);
 
         if (!aiResult) return;
@@ -157,6 +171,7 @@ const createIncident = async (req, res) => {
           riskScore: aiResult.risk_score, riskLevel: aiResult.risk_level,
           isSensitive: aiResult.is_sensitive,
           'metadata.needsReview': aiResult.needs_review,
+          'metadata.imageAssessment': aiResult.image_verification,
           'metadata.assessmentSource': aiResult.assessment_source,
         });
         await emitIncident(req.io, 'update_incident', { id: incident._id, aiTags: aiResult.ai_tags, riskLevel: aiResult.risk_level }, incident.location);

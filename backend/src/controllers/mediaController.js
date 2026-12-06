@@ -1,6 +1,7 @@
 const multer = require('multer');
 const { matchesMime } = require('../domain/media');
 const { uploadMedia, moderateContent, getThumbnailUrl, getLowResUrl, isConfigured } = require('../services/cloudinary.service');
+const { extractExifMetadata } = require('../utils/exif');
 
 const ALLOWED_MIME = [
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
@@ -27,6 +28,7 @@ const uploadFiles = async (req, res) => {
       req.files.map(async (file) => {
         const isAudio = file.mimetype.startsWith('audio/');
         const isVideo = file.mimetype.startsWith('video/');
+        const exif = isVideo ? null : extractExifMetadata(file.buffer);
         const result = await uploadMedia(file.buffer, {
           resource_type: isVideo || isAudio ? 'video' : 'image',
           ...(isVideo && {
@@ -51,6 +53,7 @@ const uploadFiles = async (req, res) => {
           isSensitive: moderation.safe !== true,
           moderationStatus: moderation.status,
           publicId: result.public_id,
+          exif,
         };
       })
     );

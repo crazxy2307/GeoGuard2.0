@@ -1,3 +1,5 @@
+const { verifyIncidentText } = require('./textVerification.service');
+const { verifyIncidentImage } = require('./imageVerification.service');
 const { geminiModelName } = require('./geminiModel');
 // Optional model suggestions and transparent keyword tags never establish incident verification.
 const { GoogleGenerativeAI } = require('@google/generative-ai');
@@ -31,29 +33,19 @@ const withTimeout = async (promise, ms = 8000) => {
   try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('AI timeout')), ms); })]); }
   finally { clearTimeout(timer); }
 };
-const verifyIncident = async ({ category, description = '', severity, mediaUrls = [] }) => {
-  // Suggestions are not calibrated confidence and never establish verification.
+const verifyIncident = async ({ category, title = '', description = '', severity, mediaUrls = [], mediaMeta = [], location = {} }) => {
   const tags = (AI_TAGS[category] || []).filter(tag => description.toLowerCase().includes(tag));
-  let suspectedFake = false;
-  if (process.env.GEMINI_API_KEY && mediaUrls.length) {
-    const url = new URL(mediaUrls[0]);
-    const cloud = process.env.CLOUDINARY_CLOUD_NAME;
-    if (cloud && url.protocol === 'https:' && url.hostname === 'res.cloudinary.com' && url.pathname.startsWith(`/${cloud}/`)) {
-      try {
-        const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
-        if (!response.ok || !response.headers.get('content-type')?.startsWith('image/') || Number(response.headers.get('content-length')) > 5 * 1024 * 1024) throw new Error('Unsupported verification media');
-        const reader = response.body.getReader(), chunks = []; let bytes = 0;
-        while (true) { const { done, value } = await reader.read(); if (done) break; bytes += value.length; if (bytes > 5 * 1024 * 1024) { await reader.cancel(); throw new Error('Media too large'); } chunks.push(value); }
-        const model = new GoogleGenerativeAI(process.env.GEMINI_API_KEY).getGenerativeModel({ model: geminiModelName(), generationConfig: { responseMimeType: 'application/json' } });
-        const result = await withTimeout(model.generateContent([{ text: `Suggest whether the attached image needs human review for this untrusted report: ${category}: ${description}. Return JSON {"needs_review": boolean}. Do not establish truth.` }, { inlineData: { data: Buffer.concat(chunks).toString('base64'), mimeType: response.headers.get('content-type') } }]));
-        suspectedFake = JSON.parse(result.response.text()).needs_review === true;
-      } catch { /* Keep unverified; no invented confidence on failure. */ }
-    }
+  let imageAssessment = null;
+  if (mediaUrls.length || mediaMeta.length) {
+    try { imageAssessment = await verifyIncidentImage({ category, title, description, mediaUrls, mediaMeta, location }); }
+    catch { /* Assessment unavailable; never infer authenticity or confidence. */ }
   }
   return { confidence_score: null, ai_tags: tags, risk_score: severity / 5,
     risk_level: severity >= 4 ? 'high' : severity >= 3 ? 'medium' : 'low',
     is_sensitive: severity >= 5 || SENSITIVE_KEYWORDS.some(word => description.toLowerCase().includes(word)),
-    is_fake: false, needs_review: suspectedFake, assessment_source: 'severity heuristic', verified_at: null };
+    is_fake: false, needs_review: imageAssessment?.is_fake === true,
+    image_verification: imageAssessment && { source: imageAssessment.source, needsReview: imageAssessment.is_fake === true, reason: imageAssessment.source === 'fallback' ? 'Image assessment unavailable.' : imageAssessment.reason, assessmentOnly: true },
+    assessment_source: 'severity heuristic', verified_at: null };
 };
 
 // "Is it safe to go to X?" — AI decision assistant
@@ -135,53 +127,10 @@ Respond ONLY with a JSON object with the following strictly formatted keys:
   };
 };
 
-// Validates if the text submitted by the user is gibberish or spam
-const validateIncidentText = async (category, title, description = '') => {
-  if (process.env.GEMINI_API_KEY) {
-    try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({
-        model: geminiModelName(),
-        generationConfig: { responseMimeType: "application/json" }
-      });
-
-      const prompt = `
-You are an AI spam filter for an incident reporting app.
-A user reported a "${category}" incident.
-Title: "${title}"
-Description: "${description}"
-
-Determine if the text provided by the user is complete gibberish (e.g., keyboard mashing like "asdfghjkl"), completely nonsensical/random spam, or if it constitutes a real, meaningful attempt to describe an incident (even if brief or poorly spelled).
-
-Respond strictly with JSON:
-{
-  "is_spam": boolean,
-  "reason": "brief explanation"
-}
-      `;
-
-      const result = await withTimeout(model.generateContent(prompt));
-      const text = result.response.text();
-      const parsed = JSON.parse(text);
-      return parsed;
-    } catch (err) {
-      console.error('Text validation AI error:', err);
-    }
-  }
-
-  // Basic heuristic fallback (if AI is down)
-  const combined = `${title} ${description}`;
-  // Check for repeated chars (aaaa)
-  const hasSpamChars = /(.)\1{4,}/.test(combined);
-  // Check if it's gibberish (mostly consonants, or very short and no vowels)
-  const hasNoVowels = !/[aeiouy]/i.test(combined);
-  const isGibberish = (combined.length > 5 && hasNoVowels);
-
-  if (hasSpamChars || isGibberish) {
-    return { is_spam: true, reason: 'Text appears to be gibberish or spam.' };
-  }
-  return { is_spam: false, reason: 'Looks valid' };
-};
+// Preserve the incoming combined text classifier, with both legacy and object callers.
+const validateIncidentText = (categoryOrPayload, title, description = '') => verifyIncidentText(
+  categoryOrPayload && typeof categoryOrPayload === 'object' ? categoryOrPayload : { category: categoryOrPayload, title, description }
+);
 
 const normalizeTokens = (text = '') =>
   text.toLowerCase()

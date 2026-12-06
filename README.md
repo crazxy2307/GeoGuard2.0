@@ -83,3 +83,10 @@ Follow-up reliability: resumable 256 KiB media uploads, metadata-first reporting
 For an Android USB preview, use `npm run android:preview --prefix frontend -- --open` after starting the local backend. See [ANDROID_USB_TESTING.md](docs/ANDROID_USB_TESTING.md) for setup, isolated physical-device evidence and remaining manual checks. Local VAPID keys may be configured privately without enabling dispatch: keep `PUSH_DISPATCH_ENABLED=false` until a deliberate device delivery test. SMS and voice live testing are deferred by request.
 
 Gemini uses `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) in both AI services. A key/model connection check passed after updating the local key; this does not validate safety judgments. The previous Gemini 2.5 model returned unavailable for new users.
+
+
+### Merged routing and assessment services
+
+Route comparison evaluates hazards against every route segment, loads active corridor reports and compares reasonable bypass alternatives. “Lower estimated risk” describes a report-based heuristic; missing reports or a zero score do not establish safety. Directions require a configured Mapbox token and connectivity; no navigable road is invented when configuration is absent.
+
+Text and image/location assessment outputs support review and do not establish report truth or automatically penalize an author. Image assessment fetches are restricted to the configured Cloudinary origin. For local development only, `ALLOW_DEV_OTP=true` can return an OTP when SMTP fails, and `MONGODB_LOCAL_FALLBACK_ENABLED=true` can select a local database if the configured one fails; both additionally require `NODE_ENV=development` and default to disabled.

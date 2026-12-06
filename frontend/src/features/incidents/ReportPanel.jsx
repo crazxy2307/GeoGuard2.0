@@ -162,7 +162,12 @@ export default function ReportPanel() {
     } catch (err) {
       setSaving(false);
       console.error('Submit error:', err);
-      const msg = err.response?.data?.error || err.message || 'Failed to submit incident report. Please try again.';
+      const data = err.response?.data;
+      const ver = data?.verification;
+      const scoreInfo = ver?.combined_score != null
+        ? ` (Score: ${Math.round(ver.combined_score * 100)}% / Threshold: ${Math.round((ver.threshold ?? 0.55) * 100)}%)`
+        : '';
+      const msg = (data?.error || err.message || 'Failed to submit incident report. Please try again.') + scoreInfo;
       useAppStore.getState().addNotification({
         type: 'error',
         title: 'Report Blocked',

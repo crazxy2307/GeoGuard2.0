@@ -1,45 +1,28 @@
 import AppDrawer from '../../components/ui/AppDrawer';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Navigation, Shield, Zap, MapPin, AlertTriangle, Clock, Route, Car, Bike, Footprints, Siren } from "lucide-react";
+import {
+  Navigation, Shield, Zap, MapPin, AlertTriangle,
+  Clock, Route, Car, Bike, Footprints, Siren, CheckCircle2,
+} from 'lucide-react';
 import useAppStore from '../../store/useAppStore';
 import Button from '../../components/ui/Button';
 import { getSeverityColor } from '../../utils/helpers';
-import { useZoneRisk } from '../../hooks/useZoneRisk';
+import { routesApi } from '../../services/api';
+import { computeSafeAndFastRoutes, haversineMeters } from '../../utils/safeRouting';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
-async function fetchRoutesWithAlternatives(origin, destination, profile = 'driving') {
-  if (!MAPBOX_TOKEN || MAPBOX_TOKEN === 'pk.demo') {
-    throw new Error('Routing needs a configured Mapbox token and an internet connection. Open a saved route in Offline & safety when offline.');
-  }
-  const url = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${origin[0]},${origin[1]};${destination[0]},${destination[1]}?alternatives=true&geometries=geojson&overview=full&steps=true&banner_instructions=true&voice_instructions=true&access_token=${MAPBOX_TOKEN}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  const data = await res.json();
-  if (!data.routes || data.routes.length === 0) throw new Error('No route found');
-
-  return data.routes.map(route => {
-    const steps = (route.legs || []).flatMap((leg) => leg.steps || []);
-    return { ...route, steps };
-  });
-}
-
+import { useZoneRisk } from '../../hooks/useZoneRisk';
 function formatDuration(seconds) {
   const m = Math.round(seconds / 60);
   if (m < 60) return `${m} min`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
+
 function formatDistance(meters) {
   if (meters < 1000) return `${Math.round(meters)}m`;
   return `${(meters / 1000).toFixed(1)} km`;
-}
-
-function calcDist(lat1, lon1, lat2, lon2) {
-  const R = 6371000;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function formatSuggestionDist(meters) {
@@ -48,30 +31,74 @@ function formatSuggestionDist(meters) {
   return `${Math.round(meters / 1000)} km`;
 }
 
+const ALL_ROUTE_LAYER_IDS = [
+  'route-safe-casing',
+  'route-safe',
+  'route-safe-conn',
+  'route-safe-dest',
+  'route-fast-casing',
+  'route-fast',
+  'route-fast-conn',
+  'route-fast-dest',
+  'route-hazards-ring',
+  'route-hazards-core',
+];
+
+const ALL_ROUTE_SOURCE_IDS = [
+  'route-safe-src',
+  'route-safe-src-conn',
+  'route-safe-src-dest',
+  'route-fast-src',
+  'route-fast-src-conn',
+  'route-fast-src-dest',
+  'route-hazards-src',
+];
+
+function clearAllRouteLayers(map) {
+  if (!map || !map.getStyle) return;
+  try {
+    ALL_ROUTE_LAYER_IDS.forEach((id) => {
+      if (map.getLayer?.(id)) map.removeLayer(id);
+    });
+    ALL_ROUTE_SOURCE_IDS.forEach((id) => {
+      if (map.getSource?.(id)) map.removeSource(id);
+    });
+  } catch {
+    // Map style might be mid-reload
+  }
+}
+
 function LocationInput({ value, onChange, onSelectCoords, placeholder, icon: Icon, iconColor, iconClass, userLocation }) {
   const [suggestions, setSuggestions] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
+  const userLocRef = useRef(userLocation);
 
   useEffect(() => {
-    if (!value || value.toLowerCase() === 'my location') { setSuggestions([]); return; }
+    userLocRef.current = userLocation;
+  }, [userLocation]);
+
+  useEffect(() => {
+    if (!value || value.toLowerCase().trim() === 'my location') {
+      setSuggestions([]);
+      return;
+    }
     const timer = setTimeout(async () => {
-      const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
-      if (!MAPBOX_TOKEN || MAPBOX_TOKEN === 'pk.demo') return;
+      const token = import.meta.env.VITE_MAPBOX_TOKEN;
+      if (!token || token === 'pk.demo') return;
       try {
-        let geocodeUrl = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(value)}.json?access_token=${MAPBOX_TOKEN}&types=place,address,poi&limit=6`;
-        if (userLocation) {
-          geocodeUrl += `&proximity=${userLocation.lng},${userLocation.lat}`;
-          // ~50km bounding box around user
-          const delta = 0.45;
-          geocodeUrl += `&bbox=${userLocation.lng - delta},${userLocation.lat - delta},${userLocation.lng + delta},${userLocation.lat + delta}`;
-        }
-        const res = await fetch(geocodeUrl);
+        const loc = userLocRef.current || useAppStore.getState().viewport;
+        const proximityParam = loc ? `&proximity=${loc.lng},${loc.lat}` : '';
+        const res = await fetch(
+          `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(value)}.json?access_token=${token}&types=place,locality,neighborhood,district,address,poi&limit=6${proximityParam}`
+        );
         const data = await res.json();
         setSuggestions(data.features || []);
-      } catch { setSuggestions([]); }
+      } catch {
+        // ignore network errors during typing
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [value, userLocation]);
+  }, [value]);
 
   return (
     <div className="relative">
@@ -86,10 +113,10 @@ function LocationInput({ value, onChange, onSelectCoords, placeholder, icon: Ico
         className="input-glass pl-8 text-sm w-full"
       />
       {showDropdown && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-surface/95 backdrop-blur border border-border/10 shadow-lg rounded-xl overflow-hidden z-50">
+        <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border/10 shadow-lg rounded-xl overflow-hidden z-50">
           {suggestions.map(s => {
             const dist = userLocation && s.center
-              ? calcDist(userLocation.lat, userLocation.lng, s.center[1], s.center[0])
+              ? haversineMeters(userLocation.lng, userLocation.lat, s.center[0], s.center[1])
               : null;
             return (
               <button
@@ -124,17 +151,21 @@ export default function RoutingPanel({ mapRef }) {
   const { routingPanelOpen, setRoutingPanelOpen, liveIncidents, userLocation, viewport } = useAppStore();
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
-  const [originCoordsState, setOriginCoordsState] = useState(null);   // [lng, lat] from suggestion
-  const [destCoordsState, setDestCoordsState]     = useState(null);   // [lng, lat] from suggestion
+  const [originCoordsState, setOriginCoordsState] = useState(null);
+  const [destCoordsState, setDestCoordsState] = useState(null);
   const [routeType, setRouteType] = useState('safe');
   const [transportMode, setTransportMode] = useState('driving');
   const [routes, setRoutes] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [activeRoute, setActiveRoute] = useState(null);
+  const [activeRoute, setActiveRoute] = useState('safe');
   const watchIdRef = useRef(null);
 
-  const { setNavigation, setJourneyActive, setJourneyCompleted, journeyActive } = useAppStore();
+  const {
+    setNavigation,
+    setJourneyCompleted,
+    journeyActive,
+  } = useAppStore();
 
   const { data: zoneRiskData, isLoading: riskLoading } = useZoneRisk(viewport?.lat, viewport?.lng);
   const areaRiskScore = zoneRiskData?.zone_risk || 0;
@@ -142,8 +173,8 @@ export default function RoutingPanel({ mapRef }) {
   const startJourney = () => {
     if (!routes || !activeRoute) return;
     const selectedRoute = routes[activeRoute];
+    if (!selectedRoute) return;
 
-    // Save navigation data to store
     setNavigation({
       route: selectedRoute,
       distance: selectedRoute.distance,
@@ -152,39 +183,41 @@ export default function RoutingPanel({ mapRef }) {
       transportMode,
       destCoords: routes.destCoords,
       steps: selectedRoute.steps || [],
+      hazardCount: selectedRoute.hazardCount || 0,
     });
-    setJourneyActive(true);
+    useAppStore.getState().setJourneyActive(true);
     setJourneyCompleted(false);
 
     // Close panel, keep route visible on map
     setRoutingPanelOpen(false);
 
-    // Start GPS tracking
+    if (watchIdRef.current) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
     if ('geolocation' in navigator) {
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
           const { longitude: lng, latitude: lat } = pos.coords;
           const store = useAppStore.getState();
+          const prevLoc = store.userLocation;
           store.setUserLocation({ lng, lat, accuracy: pos.coords.accuracy, timestamp: pos.timestamp, source: 'browser' });
 
-          // Auto-follow camera with direction and pitch
           if (mapRef?.current) {
             let bearing = mapRef.current.getBearing();
             const posHeading = pos.coords.heading;
-            const prevLoc = store.userLocation;
 
             if (posHeading != null && !isNaN(posHeading)) {
               bearing = posHeading;
             } else if (prevLoc) {
               const y = Math.sin((lng - prevLoc.lng) * Math.PI / 180) * Math.cos(lat * Math.PI / 180);
-              const x = Math.cos(prevLoc.lat * Math.PI / 180) * Math.sin(lat * Math.PI / 180) -
-                        Math.sin(prevLoc.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.cos((lng - prevLoc.lng) * Math.PI / 180);
+              const x =
+                Math.cos(prevLoc.lat * Math.PI / 180) * Math.sin(lat * Math.PI / 180) -
+                Math.sin(prevLoc.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.cos((lng - prevLoc.lng) * Math.PI / 180);
               const calcBearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 
-              // Only update bearing if moved > 2 meters to avoid jitter
-              const dLat = (lat - prevLoc.lat) * 111320;
-              const dLng = (lng - prevLoc.lng) * 111320 * Math.cos(lat * Math.PI / 180);
-              if (Math.sqrt(dLat*dLat + dLng*dLng) > 2) {
+              if (haversineMeters(prevLoc.lng, prevLoc.lat, lng, lat) > 2) {
                 bearing = calcBearing;
               }
             }
@@ -194,18 +227,14 @@ export default function RoutingPanel({ mapRef }) {
               bearing,
               pitch: 60,
               duration: 1000,
-              easing: (t) => t * (2 - t)
+              easing: (t) => t * (2 - t),
             });
           }
 
-          // Check if arrived at destination (within 100m)
           const dest = routes.destCoords;
           if (dest) {
-            const dLat = (lat - dest[1]) * 111320;
-            const dLng = (lng - dest[0]) * 111320 * Math.cos(lat * Math.PI / 180);
-            const dist = Math.sqrt(dLat * dLat + dLng * dLng);
+            const dist = haversineMeters(lng, lat, dest[0], dest[1]);
             if (dist < 100) {
-              // Arrived!
               store.setJourneyActive(false);
               store.setJourneyCompleted(true);
               if (watchIdRef.current) {
@@ -223,14 +252,18 @@ export default function RoutingPanel({ mapRef }) {
 
   const prevJourneyActive = useRef(journeyActive);
   useEffect(() => {
-    // If journey transitions from active to inactive (e.g. HUD cross button clicked), clear the map
+    // Clear geolocation watcher and map route if navigation is stopped via NavigationHUD or arrival
     if (prevJourneyActive.current && !journeyActive) {
+      if (watchIdRef.current) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
       setRoutes(null);
+      clearAllRouteLayers(mapRef?.current);
     }
     prevJourneyActive.current = journeyActive;
-  }, [journeyActive]);
+  }, [journeyActive, mapRef]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (watchIdRef.current) {
@@ -239,7 +272,6 @@ export default function RoutingPanel({ mapRef }) {
     };
   }, []);
 
-  // Set default origin to 'My location' when panel opens if empty
   useEffect(() => {
     if (routingPanelOpen && userLocation && !origin) {
       setOrigin('My location');
@@ -250,37 +282,33 @@ export default function RoutingPanel({ mapRef }) {
     setRoutingPanelOpen(false);
     setRoutes(null);
     setError('');
-    if (mapRef?.current) {
-      ['route-safe', 'route-fast', 'route-safe-casing', 'route-fast-casing', 'route-safe-dest', 'route-fast-dest'].forEach((id) => {
-        if (mapRef.current.getLayer?.(id)) mapRef.current.removeLayer(id);
-      });
-      ['route-safe-src', 'route-fast-src', 'route-safe-src-dest', 'route-fast-src-dest'].forEach((id) => {
-        if (mapRef.current.getSource?.(id)) mapRef.current.removeSource(id);
-      });
-    }
+    clearAllRouteLayers(mapRef?.current);
   };
 
-  const drawRouteOnMap = useCallback((route, sourceId, layerId, color, isDashed = false, exactDestCoords = null) => {
-    if (!mapRef?.current) return;
-    const map = mapRef.current;
-    if (!map.getStyle) return;
+  const drawRouteOnMap = useCallback((
+    route,
+    sourceId,
+    layerId,
+    color,
+    { isSecondary = false, exactDestCoords = null } = {}
+  ) => {
+    const map = mapRef?.current;
+    if (!map?.getStyle || !route?.geometry?.coordinates?.length) return;
 
-    // Clean up old layers
-    if (map.getLayer(layerId + '-casing')) map.removeLayer(layerId + '-casing');
-    if (map.getLayer(layerId)) map.removeLayer(layerId);
-    if (map.getSource(sourceId)) map.removeSource(sourceId);
-
-    // Clean up connection line
-    if (map.getLayer(layerId + '-conn')) map.removeLayer(layerId + '-conn');
-    if (map.getSource(sourceId + '-conn')) map.removeSource(sourceId + '-conn');
-
-    map.addSource(sourceId, { type: 'geojson', data: { type: 'Feature', geometry: route.geometry } });
+    map.addSource(sourceId, {
+      type: 'geojson',
+      data: { type: 'Feature', geometry: route.geometry },
+    });
 
     map.addLayer({
       id: layerId + '-casing',
       type: 'line',
       source: sourceId,
-      paint: { 'line-color': '#000', 'line-width': 8, 'line-opacity': 0.3 },
+      paint: {
+        'line-color': '#000',
+        'line-width': isSecondary ? 5 : 9,
+        'line-opacity': isSecondary ? 0.2 : 0.4,
+      },
       layout: { 'line-cap': 'round', 'line-join': 'round' },
     });
 
@@ -290,22 +318,23 @@ export default function RoutingPanel({ mapRef }) {
       source: sourceId,
       paint: {
         'line-color': color,
-        'line-width': 5,
-        'line-opacity': 0.9,
-        ...(isDashed && { 'line-dasharray': [2, 2] }),
+        'line-width': isSecondary ? 3.5 : 5.5,
+        'line-opacity': isSecondary ? 0.45 : 0.95,
+        ...(isSecondary && { 'line-dasharray': [2, 2] }),
       },
       layout: { 'line-cap': 'round', 'line-join': 'round' },
     });
+
+    if (isSecondary) return;
 
     const coords = route.geometry.coordinates;
     const roadEnd = coords[coords.length - 1];
     const destPoint = exactDestCoords || roadEnd;
 
-    // Optional connection line from road end to exact destination
     if (exactDestCoords && (roadEnd[0] !== exactDestCoords[0] || roadEnd[1] !== exactDestCoords[1])) {
       map.addSource(sourceId + '-conn', {
         type: 'geojson',
-        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [roadEnd, exactDestCoords] } }
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [roadEnd, exactDestCoords] } },
       });
       map.addLayer({
         id: layerId + '-conn',
@@ -315,19 +344,14 @@ export default function RoutingPanel({ mapRef }) {
           'line-color': color,
           'line-width': 3,
           'line-opacity': 0.6,
-          'line-dasharray': [1, 2]
-        }
+          'line-dasharray': [1, 2],
+        },
       });
     }
 
-    // Destination Marker at EXACT location
-
-    if (map.getLayer(layerId + '-dest')) map.removeLayer(layerId + '-dest');
-    if (map.getSource(sourceId + '-dest')) map.removeSource(sourceId + '-dest');
-
     map.addSource(sourceId + '-dest', {
       type: 'geojson',
-      data: { type: 'Feature', geometry: { type: 'Point', coordinates: destPoint } }
+      data: { type: 'Feature', geometry: { type: 'Point', coordinates: destPoint } },
     });
 
     map.addLayer({
@@ -339,33 +363,117 @@ export default function RoutingPanel({ mapRef }) {
         'circle-color': color,
         'circle-stroke-width': 3,
         'circle-stroke-color': '#ffffff',
-        'circle-pitch-alignment': 'map'
-      }
+        'circle-pitch-alignment': 'map',
+      },
     });
   }, [mapRef]);
 
-  // Update map drawing when activeRoute changes
-  useEffect(() => {
-    if (!mapRef?.current?.getStyle) return;
+  const drawRouteHazardsOnMap = useCallback((hazards = []) => {
+    const map = mapRef?.current;
+    if (!map?.getStyle || !hazards.length) return;
 
-    // Clear ALL route layers first
-    ['route-safe', 'route-fast'].forEach(layerId => {
-      const map = mapRef.current;
-      if (map.getLayer(layerId + '-casing')) map.removeLayer(layerId + '-casing');
-      if (map.getLayer(layerId)) map.removeLayer(layerId);
-      if (map.getLayer(layerId + '-conn')) map.removeLayer(layerId + '-conn');
-      if (map.getLayer(layerId + '-dest')) map.removeLayer(layerId + '-dest');
+    const unique = new Map();
+    hazards.forEach((h) => {
+      if (h?.lng != null && h?.lat != null && !unique.has(h.id)) {
+        unique.set(h.id, h);
+      }
     });
 
-    if (!routes || !activeRoute) return;
+    const features = Array.from(unique.values()).map((h) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
+      properties: { severity: h.severity, title: h.title },
+    }));
 
-    // Draw only the currently active route
-    if (activeRoute === 'safe') {
-      drawRouteOnMap(routes.safe, 'route-safe-src', 'route-safe', '#10B981', false, routes.destCoords);
-    } else if (activeRoute === 'fast') {
-      drawRouteOnMap(routes.fast, 'route-fast-src', 'route-fast', '#3B82F6', false, routes.destCoords);
-    }
-  }, [routes, activeRoute, mapRef, drawRouteOnMap]);
+    if (!features.length) return;
+
+    map.addSource('route-hazards-src', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features },
+    });
+
+    map.addLayer({
+      id: 'route-hazards-ring',
+      type: 'circle',
+      source: 'route-hazards-src',
+      paint: {
+        'circle-radius': 22,
+        'circle-color': 'rgba(239, 68, 68, 0.14)',
+        'circle-stroke-width': 2,
+        'circle-stroke-color': 'rgba(239, 68, 68, 0.75)',
+        'circle-pitch-alignment': 'map',
+      },
+    });
+
+    map.addLayer({
+      id: 'route-hazards-core',
+      type: 'circle',
+      source: 'route-hazards-src',
+      paint: {
+        'circle-radius': 5,
+        'circle-color': '#EF4444',
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#ffffff',
+        'circle-pitch-alignment': 'map',
+      },
+    });
+  }, [mapRef]);
+
+  useEffect(() => {
+    const map = mapRef?.current;
+    if (!map?.getStyle) return;
+
+    const renderRoutes = () => {
+      clearAllRouteLayers(map);
+      if (!routes || !activeRoute) return;
+
+      const isSame = routes.summary?.isSameRoute;
+
+      // Draw unselected route faintly underneath for visual detour comparison
+      if (!isSame) {
+        if (activeRoute === 'safe' && routes.fast) {
+          drawRouteOnMap(routes.fast, 'route-fast-src', 'route-fast', '#3B82F6', {
+            isSecondary: true,
+          });
+        } else if (activeRoute === 'fast' && routes.safe) {
+          drawRouteOnMap(routes.safe, 'route-safe-src', 'route-safe', '#10B981', {
+            isSecondary: true,
+          });
+        }
+      }
+
+      // Draw selected route on top
+      if (activeRoute === 'safe' && routes.safe) {
+        drawRouteOnMap(routes.safe, 'route-safe-src', 'route-safe', '#10B981', {
+          isSecondary: false,
+          exactDestCoords: routes.destCoords,
+        });
+      } else if (activeRoute === 'fast' && routes.fast) {
+        drawRouteOnMap(routes.fast, 'route-fast-src', 'route-fast', '#3B82F6', {
+          isSecondary: false,
+          exactDestCoords: routes.destCoords,
+        });
+      }
+
+      // Highlight hazards intersecting either route so users see why the safest path detours
+      const combinedHazards = [
+        ...(routes.safe?.hazards || []),
+        ...(routes.fast?.hazards || []),
+      ];
+      drawRouteHazardsOnMap(combinedHazards);
+    };
+
+    renderRoutes();
+    map.on?.('style.load', renderRoutes);
+    return () => {
+      map.off?.('style.load', renderRoutes);
+    };
+  }, [routes, activeRoute, mapRef, drawRouteOnMap, drawRouteHazardsOnMap]);
+
+  const handleSelectRouteChoice = (choice) => {
+    setRouteType(choice);
+    if (routes) setActiveRoute(choice);
+  };
 
   const handleGetRoutes = async () => {
     if (!origin.trim() || !destination.trim()) {
@@ -377,16 +485,18 @@ export default function RoutingPanel({ mapRef }) {
     setRoutes(null);
 
     try {
-      // Use stored coords from suggestion selection, fall back to geocoding text
-      let originCoords = origin.toLowerCase().includes('my location') && userLocation
-        ? [userLocation.lng, userLocation.lat]
-        : originCoordsState || null;
+      let originCoords =
+        origin.toLowerCase().includes('my location') && userLocation
+          ? [userLocation.lng, userLocation.lat]
+          : originCoordsState || null;
       let destCoords = destCoordsState || null;
 
-      // Only geocode if we don't have coords (user typed manually instead of picking a suggestion)
       if (MAPBOX_TOKEN && MAPBOX_TOKEN !== 'pk.demo') {
+        const proximityParam = userLocation ? `&proximity=${userLocation.lng},${userLocation.lat}` : '';
         const geocode = async (query) => {
-          const r = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&limit=1`);
+          const r = await fetch(
+            `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&limit=1${proximityParam}`
+          );
           const d = await r.json();
           return d.features?.[0]?.center;
         };
@@ -412,63 +522,44 @@ export default function RoutingPanel({ mapRef }) {
         return;
       }
 
-      // Fetch routes with alternatives=true
-      const profileStr = transportMode === 'driving' ? 'driving-traffic' : transportMode;
-      const returnedRoutes = await fetchRoutesWithAlternatives(originCoords, destCoords, profileStr);
-
-      // Evaluate the risk of each alternative route
-      const evaluatedRoutes = returnedRoutes.map((route) => {
-        const coords = route.geometry.coordinates;
-        // Sample points along the route
-        const samplePoints = [
-          coords[0],
-          coords[Math.floor(coords.length * 0.25)],
-          coords[Math.floor(coords.length * 0.5)],
-          coords[Math.floor(coords.length * 0.75)],
-          coords[coords.length - 1]
-        ].filter(Boolean);
-
-        let riskScore = 0;
-        liveIncidents.forEach(incident => {
-           // Check if incident is dangerously close to any route point
-           const isNear = samplePoints.some(pt => {
-             const d = Math.sqrt((incident.lng - pt[0]) ** 2 + (incident.lat - pt[1]) ** 2);
-             return d < 0.05; // rough bounds
-           });
-           if (isNear) {
-             riskScore += incident.severity * 10;
-           }
-        });
-
-        return { ...route, rawRisk: Math.min(100, riskScore) };
+      const evaluated = await computeSafeAndFastRoutes({
+        origin: originCoords,
+        destination: destCoords,
+        profile: transportMode,
+        mapboxToken: MAPBOX_TOKEN,
+        liveIncidents,
+        routesApi,
       });
 
-      // Fastest route is always the primary route returned by Mapbox (index 0)
-      let fastestRoute = evaluatedRoutes[0];
-
-      // Safest route is the one with the absolute lowest risk. If tied, it's the fastest.
-      let safestRoute = [...evaluatedRoutes].sort((a, b) => {
-        if (a.rawRisk !== b.rawRisk) return a.rawRisk - b.rawRisk;
-        return a.duration - b.duration;
-      })[0];
-
       const result = {
-        fast: { ...fastestRoute, risk: fastestRoute.rawRisk, label: 'Fastest', color: '#3B82F6' },
-        safe: { ...safestRoute, risk: safestRoute.rawRisk, label: 'Lower estimated risk', color: '#10B981' },
+        fast: evaluated.fast,
+        safe: evaluated.safe,
+        summary: evaluated.summary,
         originCoords,
         destCoords,
       };
 
       setRoutes(result);
-      setActiveRoute('safe');
+      setActiveRoute(routeType);
 
       if (mapRef?.current?.getStyle && MAPBOX_TOKEN !== 'pk.demo') {
-        const coords = result.safe.geometry.coordinates;
-        const bounds = coords.reduce(
-          (b, c) => [[Math.min(b[0][0], c[0]), Math.min(b[0][1], c[1])], [Math.max(b[1][0], c[0]), Math.max(b[1][1], c[1])]],
-          [[coords[0][0], coords[0][1]], [coords[0][0], coords[0][1]]]
-        );
-        mapRef.current.fitBounds?.(bounds, { padding: 80 });
+        const allCoords = [
+          ...(result.safe?.geometry?.coordinates || []),
+          ...(result.fast?.geometry?.coordinates || []),
+        ];
+        if (allCoords.length) {
+          const bounds = allCoords.reduce(
+            (b, c) => [
+              [Math.min(b[0][0], c[0]), Math.min(b[0][1], c[1])],
+              [Math.max(b[1][0], c[0]), Math.max(b[1][1], c[1])],
+            ],
+            [
+              [allCoords[0][0], allCoords[0][1]],
+              [allCoords[0][0], allCoords[0][1]],
+            ]
+          );
+          mapRef.current.fitBounds?.(bounds, { padding: 80 });
+        }
       }
     } catch (err) {
       setError(err.message || 'Failed to fetch routes');
@@ -476,6 +567,15 @@ export default function RoutingPanel({ mapRef }) {
       setLoading(false);
     }
   };
+
+  const selectedRouteObj = routes?.[activeRoute];
+  const selectedHazards = selectedRouteObj?.hazards || [];
+  const avoidedHazards =
+    activeRoute === 'safe' && routes?.fast?.hazards?.length
+      ? routes.fast.hazards.filter(
+          (fh) => !selectedHazards.some((sh) => sh.id === fh.id)
+        )
+      : [];
 
   return (
     <AppDrawer open={routingPanelOpen} onClose={close} label="routes">
@@ -503,7 +603,6 @@ export default function RoutingPanel({ mapRef }) {
                 iconClass="w-2.5 h-2.5 rounded-full bg-blue-400 border-2 border-border/20"
                 userLocation={userLocation}
               />
-              <div className="absolute left-[1.85rem] h-4 w-px bg-foreground/20" style={{ marginTop: '-8px' }} />
               <LocationInput
                 value={destination}
                 onChange={(v) => { setDestination(v); setDestCoordsState(null); }}
@@ -539,7 +638,7 @@ export default function RoutingPanel({ mapRef }) {
                 ))}
               </div>
 
-              {/* Route type toggle */}
+              {/* Route preference toggle */}
               <div className="flex gap-2">
                 {[
                   { id: 'safe', icon: Shield, label: 'Lower estimated risk', color: 'emerald' },
@@ -547,7 +646,7 @@ export default function RoutingPanel({ mapRef }) {
                 ].map(({ id, icon: Icon, label, color }) => (
                   <button
                     key={id}
-                    onClick={() => setRouteType(id)}
+                    onClick={() => handleSelectRouteChoice(id)}
                     className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border transition-all
                       ${routeType === id
                         ? color === 'emerald'
@@ -570,7 +669,35 @@ export default function RoutingPanel({ mapRef }) {
             <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
               {routes ? (
                 <>
-                  <p className="text-foreground/65 text-xs font-semibold uppercase tracking-wider mb-3">Route Options</p>
+                  <p className="text-foreground/40 text-xs font-semibold uppercase tracking-wider">Route Options</p>
+
+                  {/* Safety summary banner */}
+                  {routes.summary && (
+                    <div
+                      className={`p-2.5 rounded-xl border text-[11px] flex items-start gap-2 ${
+                        routes.summary.riskReduction > 0 || routes.summary.avoidedHazardsCount > 0 || routes.summary.safestClear
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                          : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
+                      }`}
+                    >
+                      {routes.summary.safestClear || routes.summary.riskReduction > 0 ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                      )}
+                      <span>
+                        {routes.summary.riskReduction > 0 || routes.summary.avoidedHazardsCount > 0
+                          ? `Lower-risk option reduces the reported-hazard score by ${routes.summary.riskReduction} points${
+                              routes.summary.avoidedHazardsCount > 0
+                                ? ` and avoids ${routes.summary.avoidedHazardsCount} hazard${routes.summary.avoidedHazardsCount > 1 ? 's' : ''}`
+                                : ''
+                            }${routes.summary.extraMinutes > 0 ? ` (+${routes.summary.extraMinutes} min)` : ''}.`
+                          : routes.summary.safestClear
+                            ? 'No reported hazards were found near the fastest option. This does not guarantee safety.'
+                            : `Best available path still passes near ${routes.safe.hazardCount} hazard${routes.safe.hazardCount > 1 ? 's' : ''}. Stay alert.`}
+                      </span>
+                    </div>
+                  )}
 
                   {[
                     { key: 'safe', ...routes.safe },
@@ -583,7 +710,7 @@ export default function RoutingPanel({ mapRef }) {
                         key={route.key}
                         whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.99 }}
-                        onClick={() => setActiveRoute(route.key)}
+                        onClick={() => handleSelectRouteChoice(route.key)}
                         className={`w-full text-left p-4 rounded-2xl border transition-all duration-200
                           ${isActive
                             ? 'bg-foreground/8 border-border/20 shadow-card'
@@ -594,6 +721,11 @@ export default function RoutingPanel({ mapRef }) {
                           <div className="flex items-center gap-2">
                             <div className="w-3 h-3 rounded-full" style={{ backgroundColor: route.color }} />
                             <span className="text-foreground font-semibold text-sm">{route.label}</span>
+                            {route.isDetour && (
+                              <span className="text-[9px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-full px-1.5 py-0.5">
+                                Detour
+                              </span>
+                            )}
                           </div>
                           {isActive && (
                             <span className="text-[10px] bg-primary/20 text-primary border border-primary/30 rounded-full px-2 py-0.5">
@@ -634,27 +766,66 @@ export default function RoutingPanel({ mapRef }) {
                     );
                   })}
 
-                  {/* Start Journey button */}
-                  <Button
-                    onClick={startJourney}
-                    className="w-full mt-2"
-                    size="sm"
-                  >
+                  <Button onClick={startJourney} className="w-full mt-2" size="sm">
                     <Navigation className="w-4 h-4" /> Start Journey
                   </Button>
 
-                  {/* Danger zones near route */}
-                  {liveIncidents.filter((i) => i.severity >= 4).length > 0 && (
+                  {/* Hazards along selected route */}
+                  {selectedHazards.length > 0 && (
                     <div className="mt-2 p-3 bg-red-500/10 border border-red-500/25 rounded-xl">
                       <div className="flex items-center gap-2 mb-2">
                         <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                        <span className="text-red-400 text-xs font-bold">Danger Zones Nearby</span>
+                        <span className="text-red-400 text-xs font-bold">
+                          Hazards Near This Route ({selectedHazards.length})
+                        </span>
                       </div>
-                      {liveIncidents.filter((i) => i.severity >= 4).slice(0, 3).map((i) => (
-                        <div key={i.id} className="flex items-center gap-2 py-1">
-                          <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: getSeverityColor(i.severity) }} />
-                          <span className="text-foreground/60 text-xs truncate">{i.title}</span>
-                        </div>
+                      {selectedHazards.slice(0, 4).map((h) => (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() => mapRef?.current?.flyTo?.({ center: [h.lng, h.lat], zoom: 15, duration: 900 })}
+                          className="w-full flex items-center justify-between gap-2 py-1 text-left hover:bg-foreground/5 rounded px-1 transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: getSeverityColor(h.severity) }}
+                            />
+                            <span className="text-foreground/75 text-xs truncate">{h.title}</span>
+                          </div>
+                          <span className="text-[10px] text-foreground/40 flex-shrink-0">
+                            {h.distanceMeters}m away
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Hazards avoided by taking Safest over Fastest */}
+                  {avoidedHazards.length > 0 && (
+                    <div className="mt-2 p-3 bg-emerald-500/10 border border-emerald-500/25 rounded-xl">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Shield className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                        <span className="text-emerald-400 text-xs font-bold">
+                          Reported hazards bypassed ({avoidedHazards.length})
+                        </span>
+                      </div>
+                      {avoidedHazards.slice(0, 3).map((h) => (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() => mapRef?.current?.flyTo?.({ center: [h.lng, h.lat], zoom: 15, duration: 900 })}
+                          className="w-full flex items-center justify-between gap-2 py-1 text-left hover:bg-foreground/5 rounded px-1 transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: getSeverityColor(h.severity) }}
+                            />
+                            <span className="text-foreground/70 text-xs truncate">{h.title}</span>
+                          </div>
+                          <span className="text-[10px] text-emerald-300/70 flex-shrink-0">Bypassed</span>
+                        </button>
                       ))}
                     </div>
                   )}
