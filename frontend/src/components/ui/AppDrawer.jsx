@@ -35,7 +35,7 @@ function DrawerPane({ label, onClose, children, wide, picking, onFinishPicking, 
           ['map', 'Map', 'Back to map'], ['routes', 'Routes', 'Open routes'],
           ['report', 'Report', 'Open report form'], ['safety', 'Safety', 'Open safety tools'],
           ['settings', 'Settings', 'Open settings'], ['menu', 'More', 'Open menu'],
-        ].map(([key, text, name]) => <button key={key} aria-label={t(name)} aria-current={label === key ? 'page' : undefined} onClick={() => openPanel(key)}>{t(text)}</button>)}
+        ].map(([key, text, name]) => <button key={key} data-section={key} aria-label={t(name)} aria-current={label === key ? 'page' : undefined} onClick={() => openPanel(key)}>{t(text)}</button>)}
       </nav>
       <button data-drawer-close aria-label={closeLabel || t('Close')} title={closeLabel || t('Close')} onClick={onClose}><X size={20} /></button>
     </div>

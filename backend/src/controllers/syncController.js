@@ -31,7 +31,7 @@ async function syncIncidents(req, res) {
       const rows = await Incident.find({
         isActive: true, isFake: { $ne: true }, activeUntil: { $gt: new Date() },
         location: { $geoWithin: { $centerSphere: [[Number(lng), Number(lat)], radius / 6371] } },
-      }).select('_id title category severity location isActive isVerified isFake activeUntil expiresAt createdAt updatedAt locationAccuracy upvotes downvotes confirmCount commentCount').sort({ _id: 1 }).limit(2001).lean();
+      }).select('_id title category severity location isActive isVerified isFake metadata.needsReview activeUntil expiresAt createdAt updatedAt locationAccuracy upvotes downvotes confirmCount commentCount').sort({ _id: 1 }).limit(2001).lean();
       if (rows.length > 2000) return res.status(422).json({ error: 'Region contains too many reports. Choose a smaller radius.' });
       const records = rows.map(publicIncident);
       snapshot = await Snapshot.create({ _id: crypto.randomUUID(), region, records,

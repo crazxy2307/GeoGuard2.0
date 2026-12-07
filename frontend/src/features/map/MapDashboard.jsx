@@ -44,7 +44,7 @@ export default function MapDashboard() {
     newsPanelOpen, setNewsPanelOpen,
     settingsPanelOpen, setSettingsPanelOpen,
     clearNavigation, setJourneyCompleted,
-    menuOpen, setMenuOpen,
+    menuOpen, setMenuOpen, journeyActive,
     setSelectedIncident,
   } = useAppStore();
 
@@ -67,7 +67,7 @@ export default function MapDashboard() {
   }, [clearNavigation, setJourneyCompleted]);
 
   return (
-    <div data-panel={section} className="map-dashboard relative w-full h-full overflow-hidden" style={{ backgroundColor: 'rgb(var(--bg))' }}>
+    <div data-panel={section} data-journey={journeyActive || undefined} className="map-dashboard relative w-full h-full overflow-hidden" style={{ backgroundColor: 'rgb(var(--bg))' }}>
       <SafetyRuntime />
       <ConnectionStatus />
       <SafetyTools key={user?._id || user?.id || 'guest'} />
@@ -75,7 +75,7 @@ export default function MapDashboard() {
       <MapView onIncidentClick={handleIncidentClick} mapRef={mapRef} />
 
       {/* Floating UI */}
-      <div className="absolute inset-0 pointer-events-none z-20">
+      <div className="map-overlay absolute inset-0 pointer-events-none z-20">
         <div className="pointer-events-auto"><TopBar onMenuOpen={() => setMenuOpen(true)} /></div>
         <div className="pointer-events-auto"><NavigationHUD onStop={handleStopJourney} /></div>
         <div className="pointer-events-auto"><IncidentFeed onIncidentClick={handleIncidentClick} /></div>

@@ -14,6 +14,9 @@ export async function enqueueReport(owner, payload, media = []) {
   try { if ((await get('userPreferences', owner, 'background-preference'))?.enabled) await (await navigator.serviceWorker?.getRegistration?.())?.sync?.register('geoguard-reports'); } catch { /* The durable report remains available for foreground retry. */ }
   return row;
 }
+// Tells the open app what the server decided for a queued report (no-op in the service worker).
+const announce = detail => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('geoguard:report-status', { detail })); };
+
 export async function flushReports(owner, { send, upload, attach, isCurrent, now = Date.now }) {
   if (navigator.onLine === false) return;
   const work = async () => {
@@ -33,7 +36,7 @@ export async function flushReports(owner, { send, upload, attach, isCurrent, now
         return () => acquired;
       });
       if (!claimed) continue;
-      let payload = { ...claimed.payload }, serverId = claimed.serverId;
+      let payload = { ...claimed.payload }, serverId = claimed.serverId, serverReply = null;
       const progress = async () => {
         if (!isCurrent()) throw new Error('Account changed; synchronization stopped.');
         await transaction(['pendingReports'], 'readwrite', tx => {
@@ -45,13 +48,14 @@ export async function flushReports(owner, { send, upload, attach, isCurrent, now
         const media = (await list('pendingMedia', owner)).find(m => m.id === report.id);
         if (attach && !serverId) {
           const response = await send({ ...payload, mediaPending: !!media?.files.length });
+          serverReply = response;
           serverId = response?.incident?.id || response?.incident?._id;
           if (!serverId) throw new Error('No server report acknowledgment received.');
           if (!isCurrent()) return;
           await put('pendingReports', owner, report.id, { ...claimed, payload, serverId, metadataAcknowledgedAt: now(), status: 'uploading', leaseUntil: now() + 120000 });
         }
         if (media?.files.length) {
-          const uploaded = await upload(media.files, { reportId: report.id, progress });
+          const uploaded = await upload(media.files, { reportId: report.id, progress, evidence: payload.evidence || [] });
           if (!isCurrent()) return;
           payload = { ...payload, mediaUrls: uploaded.urls.map(m => m.url), mediaMeta: uploaded.urls, ...(uploaded.uploadIds && { uploadIds: uploaded.uploadIds }) };
           // Preserve upload receipts across interrupted incident submissions.
@@ -62,15 +66,18 @@ export async function flushReports(owner, { send, upload, attach, isCurrent, now
         }
         if (!isCurrent()) return;
         const response = attach ? payload.uploadIds?.length ? await attach(serverId, payload) : { incident: { id: serverId } } : await send(payload);
+        serverReply ||= response;
         if (!response?.incident?.id && !response?.incident?._id) throw new Error('No server report acknowledgment received.');
         if (!isCurrent()) return;
         await put('pendingReports', owner, report.id, { ...claimed, payload, status: 'submitted', serverId: response.incident.id || response.incident._id, leaseUntil: 0, submittedAt: now() });
+        announce({ id: report.id, title: payload.title, status: 'submitted', review: serverReply?.review || null });
       } catch (error) {
         if (!isCurrent()) return;
         const status = error.response?.status;
         const needsAction = status === 401 || status === 403 || (status >= 400 && status < 500 && ![408, 425, 429].includes(status));
         const attempts = report.attempts + 1;
         await put('pendingReports', owner, report.id, { ...claimed, payload, serverId, status: needsAction || attempts >= 8 ? 'requires_action' : 'failed', leaseUntil: 0, attempts, nextAttemptAt: now() + retryDelay(attempts), error: status === 401 ? 'Sign in again, then retry.' : attempts >= 8 ? 'Automatic retries paused. Review the report and choose Retry.' : error.response?.data?.error || 'Submission failed. Your report remains on this device.' });
+        if (needsAction || attempts >= 8) announce({ id: report.id, title: payload.title, status: 'requires_action', error: error.response?.data?.error || error.message });
         if (status === 401) break;
       }
     }

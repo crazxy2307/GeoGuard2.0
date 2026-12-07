@@ -11,10 +11,11 @@ const variants = {
 };
 
 const sizes = {
-  sm:   'px-3 py-1.5 text-xs rounded-lg gap-1.5',
+  // Compact on desktop; touch screens keep a 44px target.
+  sm:   'px-3 py-1.5 text-xs rounded-lg gap-1.5 whitespace-nowrap [@media(pointer:coarse)]:min-h-[44px]',
   md:   'px-5 py-2.5 text-sm rounded-xl gap-2',
   lg:   'px-7 py-3.5 text-sm font-bold rounded-xl gap-2.5',
-  icon: 'p-2.5 rounded-xl',
+  icon: 'p-2.5 rounded-xl [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px]',
 };
 
 export default function Button({

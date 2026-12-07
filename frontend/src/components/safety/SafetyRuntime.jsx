@@ -10,10 +10,10 @@ import { registerPwa } from '../../services/pwa';
 import { synchronize, regionKey } from '../../services/offline/sync';
 import { flushReports } from '../../services/offline/reportQueue';
 import { get, put, list, clearOwner } from '../../services/offline/database';
-import { claimAlert, releaseAlert } from '../../services/offline/alertReceipts';
+import { claimAlert, releaseAlert, markZoneExited } from '../../services/offline/alertReceipts';
 import { ownerOf } from '../../services/offline/identity';
 import { getPacks, activePackRecords } from '../../services/offline/safetyPacks';
-import { geofence, incidentActive, reconcileSelection } from '../../domain/safety';
+import { geofence, geofenceExited, incidentActive, reconcileSelection } from '../../domain/safety';
 import { browserLocation } from '../../services/location/browserLocation';
 import { translate } from '../../services/translations';
 import { disconnectSocket } from '../../services/socket';
@@ -133,6 +133,17 @@ export default function SafetyRuntime() {
       navigator.serviceWorker?.removeEventListener('message', workerMessage);
     };
   }, [owner, region, radius, low]);
+  // Report outcomes decided by the server after a queued submission.
+  useEffect(() => {
+    const onStatus = ({ detail }) => {
+      const notify = useAppStore.getState().addNotification;
+      if (detail.status === 'requires_action') notify({ type: 'error', title: 'Report not published', message: `${detail.title}: ${detail.error}` });
+      else if (detail.review) notify({ type: 'incident', title: 'Report under review', message: `${detail.title}: ${detail.review.message}` });
+      else notify({ type: 'success', title: 'Report submitted', message: `${detail.title} was received by the server.` });
+    };
+    window.addEventListener('geoguard:report-status', onStatus);
+    return () => window.removeEventListener('geoguard:report-status', onStatus);
+  }, []);
   const incidents = useAppStore(s => s.liveIncidents);
   useEffect(() => {
     let active = true;
@@ -140,11 +151,11 @@ export default function SafetyRuntime() {
       if (!location || document.visibilityState === 'hidden') return;
       for (const incident of incidents) {
         const warning = geofence(incident, location);
-        if (!warning) continue;
         const id = String(incident.id || incident._id), now = Date.now();
-        const claimed = active && await claimAlert(owner, id, 'foreground', now);
+        if (!warning) { if (geofenceExited(incident, location, now)) await markZoneExited(owner, id); continue; }
+        const claimed = active && await claimAlert(owner, id, 'foreground', now, { zone: true });
         if (!active && claimed) { await releaseAlert(claimed); continue; }
-        if (active && claimed) useAppStore.getState().addNotification({ id: `hazard:${id}:${Math.floor(now / 300000)}`, type: 'incident', safety: { title: incident.title, distance: warning.distance, verified: warning.verified }, title: translate(useSafetyStore.getState().locale, warning.uncertain ? 'Possible nearby hazard — location uncertain' : 'Nearby reported hazard'), message: `${incident.title} · about ${warning.distance} m · ${warning.verified ? 'verified' : 'unverified'} report. Stored information may be outdated.` });
+        if (active && claimed) useAppStore.getState().addNotification({ id: `hazard:${id}:${Math.floor(now / 300000)}`, type: 'incident', safety: { title: incident.title, distance: warning.distance, verified: warning.verified, underReview: !warning.verified && incident.needsReview === true }, title: translate(useSafetyStore.getState().locale, warning.uncertain ? 'Possible nearby hazard — location uncertain' : 'Nearby reported hazard'), message: `${incident.title} · about ${warning.distance} m · ${warning.verified ? 'verified report' : incident.needsReview ? 'unverified report under review' : 'unverified report'}. Stored information may be outdated.` });
       }
     };
     check().catch(() => {});

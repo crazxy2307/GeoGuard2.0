@@ -26,9 +26,10 @@ export default function BottomBar({ onEmergency }) {
         initial={{ y: 80, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4, ease: 'easeOut', delay: 0.3 }}
-        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
+        className="absolute bottom-6 inset-x-4 z-30 flex justify-center pointer-events-none"
       >
-        <div className="flex items-center gap-3 bg-surface/95 backdrop-blur-2xl border border-border/10 rounded-2xl px-4 py-3 shadow-card">
+        {/* Centred with flexbox: framer-motion owns this wrapper's transform. */}
+        <div className="pointer-events-auto max-w-full flex items-center gap-3 bg-surface/95 backdrop-blur-2xl border border-border/10 rounded-2xl px-4 py-3 shadow-card">
           {/* Risk Score */}
           <div className="flex items-center gap-2 pr-3 border-r border-border/10" title={factorsText}>
             <div className="relative w-8 h-8">
@@ -60,7 +61,7 @@ export default function BottomBar({ onEmergency }) {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setReportPanelOpen(true)}
-            className="flex items-center gap-2 bg-primary/20 border border-primary/40 rounded-xl px-4 py-2
+            className="flex items-center gap-2 bg-primary/20 border border-primary/40 rounded-xl px-4 py-2 min-h-[44px]
                        text-primary hover:bg-primary/30 hover:border-primary/60 transition-all duration-200"
           >
             <Plus className="w-4 h-4" />
@@ -74,7 +75,8 @@ export default function BottomBar({ onEmergency }) {
               whileTap={{ scale: 0.95 }}
               onClick={() => setSharePanelOpen(true)}
               title="Share My Location"
-              className={`flex items-center gap-2 border rounded-xl px-3 py-2 transition-all duration-200
+              aria-label="Share My Location"
+              className={`flex items-center justify-center gap-2 border rounded-xl px-3 py-2 min-h-[44px] min-w-[44px] transition-all duration-200
                 ${shareActive
                   ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
                   : 'bg-foreground/5 border-border/10 text-foreground/65 hover:bg-foreground/10 hover:text-foreground'
@@ -91,7 +93,7 @@ export default function BottomBar({ onEmergency }) {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={onEmergency}
-              className={`flex items-center gap-2 border rounded-xl px-4 py-2 transition-all duration-200
+              className={`flex items-center gap-2 border rounded-xl px-4 py-2 min-h-[44px] transition-all duration-200
                 ${sosActive
                   ? 'bg-red-500 border-red-400 text-on-accent shadow-glow-red animate-pulse'
                   : 'bg-red-500/15 border-red-500/40 text-red-400 hover:bg-red-500/25'

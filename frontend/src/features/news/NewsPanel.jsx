@@ -110,6 +110,7 @@ export default function NewsPanel({ open, onClose }) {
                     whileTap={{ scale: 0.9 }}
                     onClick={() => refetch()}
                     disabled={isFetching}
+                    aria-label="Refresh news"
                     className="text-foreground/65 hover:text-foreground transition-colors"
                   >
                     <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
@@ -120,7 +121,7 @@ export default function NewsPanel({ open, onClose }) {
 
               {/* City search */}
               <div className="px-5 pt-4 pb-3 flex-shrink-0">
-                <form onSubmit={handleCitySearch} className="flex gap-2">
+                <form onSubmit={handleCitySearch} className="news-search flex gap-2">
                   <div className="flex-1 flex items-center gap-2 bg-foreground/5 border border-border/10 rounded-xl px-3 py-2">
                     <Search className="w-3.5 h-3.5 text-foreground/65 flex-shrink-0" />
                     <input
@@ -140,7 +141,7 @@ export default function NewsPanel({ open, onClose }) {
               </div>
 
               {/* Category tabs */}
-              <div className="flex gap-1 px-5 pb-3 flex-shrink-0 overflow-x-auto scrollbar-none">
+              <div className="news-chips flex gap-1 px-5 pb-3 flex-shrink-0 overflow-x-auto scrollbar-none">
                 {TABS.map((tab) => (
                   <button
                     key={tab}

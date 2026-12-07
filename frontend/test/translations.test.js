@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hindi, translate } from '../src/domain/messages.js';
 import { categorySuggestion, duplicateSuggestions } from '../src/domain/reportSuggestions.js';
-const surfaces = ['components/safety/SafetyTools.jsx','components/safety/JourneyCheckIn.jsx','components/safety/EmergencyDialog.jsx','components/safety/LocalMediaInput.jsx','components/safety/PhotoRedaction.jsx','components/map/OfflineMapView.jsx','components/mobile/NearbySheet.jsx','features/incidents/ReportPanel.jsx'];
+const surfaces = ['components/safety/SafetyTools.jsx','components/safety/JourneyCheckIn.jsx','components/safety/EmergencyDialog.jsx','components/safety/LocalMediaInput.jsx','components/safety/CameraCapture.jsx','components/safety/PhotoRedaction.jsx','components/map/OfflineMapView.jsx','components/mobile/NearbySheet.jsx','features/incidents/ReportPanel.jsx'];
 test('essential workflow literal messages have Hindi catalog entries', () => {
  const missing = new Set();
  for (const path of surfaces) {

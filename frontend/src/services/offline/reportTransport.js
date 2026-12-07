@@ -15,11 +15,12 @@ export function reportTransport({ base = '/api', authorization, isCurrent = () =
   return {
     send: payload => request('/incidents', { method: 'POST', data: payload }),
     attach: (serverId, payload) => request(`/incidents/${serverId}/media`, { method: 'PATCH', data: { clientReportId: payload.clientReportId, uploadIds: payload.uploadIds } }),
-    upload: async (files, { reportId, progress = () => {} }) => {
+    upload: async (files, { reportId, progress = () => {}, evidence = [] }) => {
       const urls = [], uploadIds = [];
       for (let index = 0; index < files.length; index++) {
         const file = files[index], bytes = await file.arrayBuffer();
-        const session = await request('/uploads', { method: 'POST', data: { reportId, fileId: await fileId(reportId, index), name: file.name || 'attachment', mime: file.type, bytes: file.size, sha256: await digest(bytes) } });
+        const { index: _index, ...capture } = evidence.find(item => item.index === index) || {}; // eslint-disable-line no-unused-vars
+        const session = await request('/uploads', { method: 'POST', data: { reportId, fileId: await fileId(reportId, index), name: file.name || 'attachment', mime: file.type, bytes: file.size, sha256: await digest(bytes), ...(capture.source && { capture }) } });
         uploadIds.push(session.id);
         let receipt = session.receipt;
         if (!receipt) {

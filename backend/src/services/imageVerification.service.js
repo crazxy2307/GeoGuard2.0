@@ -146,8 +146,9 @@ const verifyIncidentImage = async ({
     }
   }
 
-  // Prefer EXIF extracted during upload (before CDN stripping), fallback to fetched raw buffer
-  const metaExif = firstMeta?.exif;
+  // EXIF counts as evidence only when the server extracted it from the uploaded bytes; client-supplied
+  // metadata is ignored. Otherwise fall back to EXIF read from the fetched image.
+  const metaExif = firstMeta?.exifSource === 'server' ? firstMeta.exif : null;
   const bufferExif = imagePayload?.buffer ? extractExifMetadata(imagePayload.buffer) : null;
   const exif =
     metaExif && (metaExif.lat != null || metaExif.timestamp)
@@ -248,12 +249,18 @@ const verifyIncidentImage = async ({
   const combinedImageScore = Math.round((0.6 * visualScore + 0.4 * locationScore) * 100) / 100;
   const exifMismatch = exifDistanceKm !== null && exifDistanceKm > EXIF_MAX_DISTANCE_KM;
 
+  // Without a vision result the image content was never examined: it is neither passed nor
+  // rejected, but sent to review. The neutral fallback scores alone must not approve it.
+  const assessed = Boolean(geminiRes);
   const isFake = Boolean(
-    geminiFake || exifMismatch || geminiLocMismatch || combinedImageScore < IMAGE_VERIFICATION_THRESHOLD
+    geminiFake || exifMismatch || geminiLocMismatch || (assessed && combinedImageScore < IMAGE_VERIFICATION_THRESHOLD)
   );
+  const needsReview = isFake || !assessed;
 
   if (!reason) {
-    if (exifMismatch) {
+    if (!assessed && !exifMismatch) {
+      reason = 'Image content could not be assessed automatically; queued for review.';
+    } else if (exifMismatch) {
       reason = `Image EXIF GPS is ${exifDistanceKm} km away from reported location.`;
     } else if (geminiLocMismatch) {
       reason = 'Image visual surroundings contradict the reported location.';
@@ -268,6 +275,8 @@ const verifyIncidentImage = async ({
 
   return {
     is_fake: isFake,
+    needs_review: needsReview,
+    assessed,
     combined_image_score: combinedImageScore,
     threshold: IMAGE_VERIFICATION_THRESHOLD,
     visual_score: visualScore,

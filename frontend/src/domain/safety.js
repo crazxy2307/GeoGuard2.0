@@ -34,6 +34,17 @@ export function geofence(incident, location, now = Date.now()) {
   if (distance > radius + accuracy + incidentAccuracy) return null;
   return { distance: Math.round(distance), uncertain: location.accuracy == null || accuracy > 100 || distance > radius, verified: incident.isVerified === true };
 }
+// True only when a fresh position is clearly beyond an incident's warning zone (or the incident
+// ended). The 20% + 50 m margin stops GPS jitter at the boundary from re-triggering warnings.
+export function geofenceExited(incident, location, now = Date.now()) {
+  if (!incidentActive(incident, now)) return true;
+  if (!validLocation(location) || freshness(location.timestamp, now) !== 'fresh') return false;
+  const point = { lat: incident.lat ?? incident.location?.coordinates?.[1], lng: incident.lng ?? incident.location?.coordinates?.[0] };
+  const radius = incident.severity >= 4 ? 800 : incident.severity >= 3 ? 400 : 150;
+  const accuracy = Number.isFinite(location.accuracy) && location.accuracy >= 0 ? location.accuracy : 1000;
+  const incidentAccuracy = Math.max(0, Number(incident.locationAccuracy) || 0);
+  return distanceM(location, point) > (radius + accuracy + incidentAccuracy) * 1.2 + 50;
+}
 export function retryDelay(attempt, random = Math.random) { return Math.min(300000, 1000 * 2 ** Math.min(attempt, 9) * (0.8 + 0.4 * random())); }
 export function classifyConnection(samples, online = true) {
   if (!online) return 'offline';

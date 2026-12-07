@@ -13,6 +13,8 @@ import { enqueueReport } from '../../services/offline/reportQueue';
 import { get, put, remove } from '../../services/offline/database';
 import { ownerOf } from '../../services/offline/identity';
 import LocalMediaInput from '../../components/safety/LocalMediaInput';
+import CameraCapture from '../../components/safety/CameraCapture';
+import { evidencePolicy, loadEvidencePolicy, requiresLiveEvidence } from '../../services/evidence';
 import { categorySuggestion, duplicateSuggestions } from '../../domain/reportSuggestions';
 
 const SEVERITY_DESCS = ['Minor nuisance', 'Low concern', 'Moderate risk', 'High danger', 'Critical emergency'];
@@ -75,6 +77,10 @@ export default function ReportPanel() {
   const { reportPanelOpen, setReportPanelOpen, userLocation, isAuthenticated, pickingLocation, setPickingLocation, reportLocation, setReportLocation } = useAppStore();
   const [saving, setSaving] = useState(false);
   const [localFiles, setLocalFiles] = useState([]);
+  // On-site camera capture for categories that require live photo evidence.
+  const [liveCapture, setLiveCapture] = useState(null);
+  const [policy, setPolicy] = useState(evidencePolicy);
+  useEffect(() => { if (reportPanelOpen) loadEvidencePolicy().then(setPolicy); }, [reportPanelOpen]);
   const [draftStatus, setDraftStatus] = useState('Draft');
   const [preparingMedia, setPreparingMedia] = useState(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -86,6 +92,7 @@ export default function ReportPanel() {
   const [form, setForm] = useState({
     category: '', title: '', description: '', severity: 3, address: '', city: '',
   });
+  const evidenceRequired = requiresLiveEvidence(form.category, policy);
   const records = useAppStore(state=>state.liveIncidents);
   const suggestedCategory = categorySuggestion(`${form.title} ${form.description}`);
   const duplicates = duplicateSuggestions({ ...form, ...(reportLocation||userLocation) },records);
@@ -150,12 +157,16 @@ export default function ReportPanel() {
 
   const handleSubmit = async () => {
     if (!form.category || !form.title) return;
-    const loc = reportLocation || userLocation;
+    if (evidenceRequired && !liveCapture) { useAppStore.getState().addNotification({ type: 'error', title: 'Photo needed', message: 'Take an on-site photo with the in-app camera to report this category.' }); return; }
+    // With live evidence the report location is the photo's GPS fix, not a map pick.
+    const loc = evidenceRequired ? { ...liveCapture.capture, timestamp: Date.parse(liveCapture.capture.fixAt), source: 'camera' } : reportLocation || userLocation;
     if (!loc) { useAppStore.getState().addNotification({ type: 'error', title: 'Location needed', message: 'Choose the report location on the map or set a manual location.' }); return; }
     try {
       setSaving(true);
       await enqueueReport(owner, { ...form, lng: loc.lng, lat: loc.lat,
-        locationAccuracy: loc.accuracy, reportedAt: form.reportedAt ? new Date(form.reportedAt).toISOString() : new Date().toISOString(), mediaUrls: [], mediaMeta: [] }, localFiles);
+        locationAccuracy: loc.accuracy, reportedAt: evidenceRequired ? liveCapture.capture.capturedAt : form.reportedAt ? new Date(form.reportedAt).toISOString() : new Date().toISOString(), mediaUrls: [], mediaMeta: [],
+        ...(evidenceRequired && { evidence: [{ index: 0, ...liveCapture.capture }] }) }, evidenceRequired ? [liveCapture.file] : localFiles);
+      setLiveCapture(null);
       await remove('userPreferences', owner, 'report-draft');
       setSubmitted(true); setSaving(false);
       window.dispatchEvent(new Event('geoguard:sync'));
@@ -220,7 +231,7 @@ export default function ReportPanel() {
                     {step === 1 && (
                       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
                         <h3 className="text-foreground/80 text-sm font-semibold">{t('What type of incident?')}</h3>
-                        <div className="grid grid-cols-5 gap-2">
+                        <div className="fluid-grid [--fluid-min:5.5rem] gap-2">
                           {INCIDENT_CATEGORIES.map((cat) => (
                             <motion.button
                               key={cat.id}
@@ -231,7 +242,7 @@ export default function ReportPanel() {
                               style={form.category === cat.id ? { backgroundColor: `${cat.color}20`, borderColor: `${cat.color}60` } : {}}
                             >
                               <span aria-hidden="true" className="text-xl">{cat.icon}</span>
-                              <span className="text-[9px] text-foreground/70 font-medium leading-tight text-center">{t(cat.label)}</span>
+                              <span className="text-[9px] text-foreground/70 font-medium leading-tight text-center hyphens-auto break-words">{t(cat.label)}</span>
                             </motion.button>
                           ))}
                         </div>
@@ -282,7 +293,9 @@ export default function ReportPanel() {
                       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
                         <h3 className="text-foreground/80 text-sm font-semibold">{t('Add Evidence & Submit')}</h3>
 
-                        <LocalMediaInput files={localFiles} setFiles={setLocalFiles} onProcessingChange={setPreparingMedia} />
+                        {evidenceRequired
+                          ? <CameraCapture policy={policy} capture={liveCapture} onCapture={setLiveCapture} onClear={() => setLiveCapture(null)} />
+                          : <LocalMediaInput files={localFiles} setFiles={setLocalFiles} onProcessingChange={setPreparingMedia} />}
 
                         <div className="flex gap-2">
                           <div className="flex-1">
@@ -301,15 +314,17 @@ export default function ReportPanel() {
                           <div className="flex items-center gap-2">
                             <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
                             <span className="text-xs text-foreground/70">
-                              {reportLocation
+                              {evidenceRequired
+                                ? liveCapture ? `${t('Photo position')}: ${liveCapture.capture.lat.toFixed(4)}, ${liveCapture.capture.lng.toFixed(4)} · ±${Math.round(liveCapture.capture.accuracy)} m` : t('Position comes from the on-site photo')
+                                : reportLocation
                                 ? `${t(reportLocation.source === 'manual' ? 'Manual' : 'Selected')} ${t('position')}: ${reportLocation.lat.toFixed(4)}, ${reportLocation.lng.toFixed(4)} · ${reportLocation.accuracy == null ? t('accuracy unknown') : `±${Math.round(reportLocation.accuracy)} m`}`
                                 : t('No position selected')}
                             </span>
                           </div>
-                          <button
+                          {!evidenceRequired && <button
                             onClick={() => setPickingLocation(true)}
                             className="text-[10px] bg-primary/20 text-primary px-2 py-1 rounded hover:bg-primary/30"
-                          >{t("Pick on Map")}</button>
+                          >{t("Pick on Map")}</button>}
                         </div>
 
                         {!isAuthenticated && (
@@ -320,7 +335,7 @@ export default function ReportPanel() {
                           <Button variant="secondary" size="sm" onClick={() => setStep(2)}>{t('Back')}</Button>
                           <Button size="sm" className="flex-1" onClick={handleSubmit}
                             loading={saving || preparingMedia}
-                            disabled={!isAuthenticated || !form.title || !form.category || preparingMedia || saving}>
+                            disabled={!isAuthenticated || !form.title || !form.category || preparingMedia || saving || (evidenceRequired && !liveCapture)}>
                             {t('Submit Report')}
                           </Button>
                         </div>

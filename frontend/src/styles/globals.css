@@ -148,6 +148,14 @@
 @layer utilities {
   .text-balance { text-wrap: balance; }
 
+  /* Intrinsic responsive grid: columns follow the container width, not the viewport,
+     so the same markup works in narrow drawers, tablets and full-width pages.
+     Set the minimum column width with --fluid-min (e.g. [--fluid-min:9rem]). */
+  .fluid-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--fluid-min, 10rem), 100%), 1fr));
+  }
+
   /* 72px grid mesh — match tradewise aesthetic */
   .bg-grid-mesh {
     background-image: var(--tw-gradient-stops, theme('backgroundImage.grid-mesh'));

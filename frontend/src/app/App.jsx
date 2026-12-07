@@ -8,6 +8,42 @@ import ToastContainer from '../components/ui/Toast';
 import useAppStore from '../store/useAppStore';
 import { authApi } from '../services/api';
 
+/** Branded startup screen, also used while lazy sections load so the shell never flashes. */
+function AppLoading({ message = 'Loading safety intelligence...' }) {
+  return (
+    <div role="status" aria-live="polite" className="w-full h-full flex items-center justify-center bg-background">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="flex flex-col items-center gap-4"
+      >
+        <div className="relative">
+          <div className="w-16 h-16 rounded-2xl bg-primary/20 border border-primary/30 flex items-center justify-center">
+            <svg className="w-8 h-8 text-primary" fill="none" viewBox="0 0 24 24">
+              <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+            </svg>
+          </div>
+          <div className="absolute inset-0 rounded-2xl border-2 border-primary/30 animate-ping" />
+        </div>
+        <div className="text-center">
+          <div className="text-foreground font-bold text-xl tracking-tight">GeoGuard</div>
+          <div className="text-foreground/65 text-sm mt-1">{message}</div>
+        </div>
+        <div className="flex gap-1.5">
+          {[0, 1, 2].map((i) => (
+            <motion.div
+              key={i}
+              animate={{ opacity: [0.3, 1, 0.3] }}
+              transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
+              className="w-2 h-2 rounded-full bg-primary"
+            />
+          ))}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 export default function App() {
   const view = useAppStore((s) => s.view);
   const setView = useAppStore((s) => s.setView);
@@ -27,6 +63,12 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('view') === 'map') setView('app');
+    // Home-screen shortcuts from the manifest open one workspace section directly.
+    const shortcut = params.get('panel');
+    if (['report', 'routes', 'safety'].includes(shortcut)) {
+      useAppStore.getState().openPanel(shortcut);
+      window.history.replaceState({}, '', '/?view=map');
+    }
     const code = new URLSearchParams(window.location.hash.slice(1)).get('code');
     // Legacy bearer tokens in URLs are deliberately not accepted.
     const legacyToken = params.has('token');
@@ -58,44 +100,11 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [setView]);
 
-  if (isLoading) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-background">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="flex flex-col items-center gap-4"
-        >
-          <div className="relative">
-            <div className="w-16 h-16 rounded-2xl bg-primary/20 border border-primary/30 flex items-center justify-center">
-              <svg className="w-8 h-8 text-primary" fill="none" viewBox="0 0 24 24">
-                <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-              </svg>
-            </div>
-            <div className="absolute inset-0 rounded-2xl border-2 border-primary/30 animate-ping" />
-          </div>
-          <div className="text-center">
-            <div className="text-foreground font-bold text-xl tracking-tight">GeoGuard</div>
-            <div className="text-foreground/65 text-sm mt-1">Loading safety intelligence...</div>
-          </div>
-          <div className="flex gap-1.5">
-            {[0, 1, 2].map((i) => (
-              <motion.div
-                key={i}
-                animate={{ opacity: [0.3, 1, 0.3] }}
-                transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
-                className="w-2 h-2 rounded-full bg-primary"
-              />
-            ))}
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
+  if (isLoading) return <AppLoading />;
 
   return (
     <div className="w-full h-full bg-background">
-      <Suspense fallback={<div role="status" className="p-6 text-foreground">Opening GeoGuard…</div>}>
+      <Suspense fallback={<AppLoading message="Opening GeoGuard…" />}>
       <AnimatePresence mode="wait">
         {view === 'share' ? (
           <ShareLocationView key="share" token={shareToken} />

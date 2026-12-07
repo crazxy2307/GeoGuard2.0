@@ -6,6 +6,8 @@ const request = require('supertest');
 const crypto = require('node:crypto');
 process.env.NODE_ENV = 'test'; process.env.JWT_SECRET = 'isolated-geoguard-test-only-secret';
 process.env.SMTP_USER = ''; process.env.SMTP_PASS = ''; process.env.SOS_DISPATCH_ENABLED = 'false'; process.env.GEMINI_API_KEY = ''; process.env.GOOGLE_CLIENT_ID = '';
+// These tests cover sync, idempotency and attachments; on-site evidence is tested in audit.test.js.
+process.env.LIVE_EVIDENCE_CATEGORIES = '';
 process.env.VAPID_PUBLIC_KEY = ''; process.env.PUBLIC_BASE_URL = 'https://geoguard.test'; process.env.TWILIO_AUTH_TOKEN = 'mock-signature-secret';
 const { createApp } = require('../src/app');
 const User = require('../src/models/user');
@@ -139,6 +141,8 @@ test('chunked attachments resume, validate ownership and attach to acknowledged 
   assert.equal(created.body.incident.mediaPending, true);
   const { PART_SIZE } = require('../src/routes/uploads');
   const bytes = Buffer.alloc(PART_SIZE + 20); Buffer.from([137,80,78,71,13,10,26,10]).copy(bytes);
+  // A real IHDR header (100×100) so the server's dimension check sees a readable image.
+  bytes.writeUInt32BE(13, 8); bytes.write('IHDR', 12, 'ascii'); bytes.writeUInt32BE(100, 16); bytes.writeUInt32BE(100, 20);
   const metadata = { reportId, fileId: crypto.randomUUID(), name: 'private-test.png', mime: 'image/png', bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
   const first = await request(mediaApp).post('/api/uploads').set(auth(token)).send(metadata).expect(201);
   const same = await request(mediaApp).post('/api/uploads').set(auth(token)).send(metadata).expect(200);

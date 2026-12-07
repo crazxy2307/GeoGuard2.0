@@ -106,6 +106,7 @@ incidentSchema.statics.findNearby = async function ({ lng, lat, radiusKm = 10, c
         reporter_name: d.userId?.name || 'Anonymous',
         reporter_avatar: d.userId?.avatarUrl || null,
         reporter_trust: d.userId?.trustScore || null,
+        needsReview: d.metadata?.needsReview === true,
       }))
     );
 };
@@ -157,7 +158,7 @@ incidentSchema.statics.confirm = async function (incidentId, userId) {
 incidentSchema.statics.getAnalytics = async function ({ days = 7, city } = {}) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const match = { createdAt: { $gte: since } };
-  if (city) match.city = new RegExp(city, 'i');
+  if (city) match.city = require('../domain/safety').literalPattern(city);
 
   const [byCategory, bySeverity, byHour, totalRes] = await Promise.all([
     this.aggregate([{ $match: match }, { $group: { _id: '$category', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),

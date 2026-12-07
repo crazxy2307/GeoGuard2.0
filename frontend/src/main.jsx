@@ -5,6 +5,7 @@ import App from './app/App';
 import './styles/globals.css';
 import './styles/mobile.css';
 import './styles/drawers.css';
+import './styles/mobile-ui.css';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 const queryClient = new QueryClient({

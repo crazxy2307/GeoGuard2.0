@@ -73,9 +73,10 @@ export default function AuthModal({ open, onClose }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 30 }}
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-            id="auth-dialog" role="dialog" aria-modal="true" aria-label="Sign in to GeoGuard" className="fixed inset-0 flex items-center justify-center z-50 p-4"
+            id="auth-dialog" role="dialog" aria-modal="true" aria-label="Sign in to GeoGuard" className="fixed inset-0 flex items-end sm:items-center justify-center z-50 sm:p-4"
           >
-            <div className="w-full max-w-sm bg-surface backdrop-blur-2xl border border-border/12 rounded-3xl shadow-card overflow-hidden">
+            {/* Bottom sheet on phones; scrolls when the keyboard or a landscape screen leaves little height. */}
+            <div className="w-full sm:max-w-sm max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain bg-surface backdrop-blur-2xl border border-border/12 rounded-t-3xl sm:rounded-3xl shadow-card pb-[env(safe-area-inset-bottom)] sm:pb-0">
               {/* Header */}
               <div className="relative p-6 pb-0">
                 <div className="absolute inset-0 bg-glow-blue opacity-20" />
@@ -89,7 +90,7 @@ export default function AuthModal({ open, onClose }) {
                       <p className="text-foreground/65 text-xs">{mode === 'login' ? 'Welcome back' : 'Join the network'}</p>
                     </div>
                   </div>
-                  <button onClick={onClose} className="text-foreground/65 hover:text-foreground transition-colors">
+                  <button type="button" onClick={onClose} aria-label="Close" className="grid place-items-center w-11 h-11 -mr-2 rounded-xl text-foreground/65 hover:text-foreground transition-colors">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
@@ -101,7 +102,7 @@ export default function AuthModal({ open, onClose }) {
                       key={m}
                       type="button"
                       onClick={() => { setMode(m); setStep('form'); setOtp(''); setError(''); }}
-                      className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all duration-200
+                      className={`flex-1 py-2 min-h-[44px] text-sm font-semibold rounded-lg transition-all duration-200
                         ${mode === m ? 'bg-primary text-on-accent shadow-glow-blue' : 'text-foreground/65 hover:text-foreground/80'}`}
                     >
                       {m === 'login' ? 'Sign In' : 'Sign Up'}
@@ -158,10 +159,10 @@ export default function AuthModal({ open, onClose }) {
                       <input
                         type={showPass ? 'text' : 'password'}
                         value={form.password} onChange={update('password')} placeholder="Password" required
-                        className="input-glass pl-10 pr-10 text-sm"
+                        className="input-glass pl-10 pr-12 text-sm"
                       />
-                      <button type="button" onClick={() => setShowPass(!showPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/65 hover:text-foreground/60">
+                      <button type="button" onClick={() => setShowPass(!showPass)} aria-label={showPass ? 'Hide password' : 'Show password'} aria-pressed={showPass}
+                        className="absolute right-0 top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 text-foreground/65 hover:text-foreground/60">
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>

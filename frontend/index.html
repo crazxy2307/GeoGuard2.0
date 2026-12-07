@@ -9,8 +9,8 @@
     <meta name="referrer" content="no-referrer" />
     <!-- Favicon link -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Viewport meta for responsive design -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Viewport meta: notch-aware, and the on-screen keyboard resizes the layout so forms stay visible -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <!-- Theme color for mobile browsers -->
     <meta name="theme-color" content="#0B0F1A" />
     <script>
@@ -33,6 +33,11 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="GeoGuard" />
+    <!-- Content draws under the iOS status bar; safe-area insets keep controls clear of it. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="color-scheme" content="dark light" />
     <!-- Preconnect to Google Fonts for faster loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

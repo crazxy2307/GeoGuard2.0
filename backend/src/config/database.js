@@ -9,7 +9,8 @@ const connectDatabase = async () => {
   try {
     await mongoose.connect(primaryUri, {
       maxPoolSize: 20,
-      serverSelectionTimeoutMS: 5000,
+      // The driver's default; slow networks can need well over 5s to complete the Atlas TLS handshake.
+      serverSelectionTimeoutMS: 30000,
       socketTimeoutMS: 45000,
     });
     console.log('✅ Connected to MongoDB:', mongoose.connection.host);

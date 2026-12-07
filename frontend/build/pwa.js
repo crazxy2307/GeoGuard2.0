@@ -5,10 +5,12 @@ import { createHash } from 'node:crypto';
 // Precache only emitted immutable application assets. Never cache APIs or map tiles.
 export default function pwa() {
   let root = process.cwd();
-  const publicAssets = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png'];
+  const publicAssets = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-192.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png'];
   return {
     configResolved(config) { root = config.root; },
     name: 'geoguard-shell',
+    // The service worker and its precache list only exist for production builds.
+    apply: 'build',
     enforce: 'post',
     buildStart() { this.emitFile({ type: 'chunk', id: path.join(root, 'src/services/offline/backgroundWorker.js'), fileName: 'background-reports.js', preserveSignature: 'strict' }); },
     generateBundle(_, bundle) {

@@ -78,7 +78,7 @@ export default function AnalyticsPanel() {
               </div>
 
               {/* Content */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 scrollbar-thin">
                 {analyticsLoading || riskLoading ? (
                   <div className="flex items-center justify-center py-20">
                     <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -86,7 +86,7 @@ export default function AnalyticsPanel() {
                 ) : (
                   <>
                     {/* Stats Row */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="fluid-grid [--fluid-min:8.5rem] gap-3">
                       <StatCard title="Total Incidents" value={analytics?.total || liveIncidents.length} icon={Activity} color="#3B82F6" trend="+12% vs last week" />
                       <StatCard title="Zone Risk Score" value={riskScore} icon={TrendingUp} color={riskScore > 70 ? '#EF4444' : riskScore > 40 ? '#F59E0B' : '#10B981'} />
                       <StatCard title="Active Now" value={liveIncidents.filter((i) => i.severity >= 3).length} icon={BarChart2} color="#8B5CF6" />
@@ -112,9 +112,9 @@ export default function AnalyticsPanel() {
                       </div>
                     )}
 
-                    <div className="grid md:grid-cols-2 gap-6">
+                    <div className="fluid-grid [--fluid-min:16rem] gap-6">
                       {/* Category Chart */}
-                      <div className="bg-foreground/4 border border-border/8 rounded-2xl p-4">
+                      <div className="min-w-0 bg-foreground/4 border border-border/8 rounded-2xl p-4">
                         <h3 className="text-foreground/70 text-sm font-semibold mb-4 flex items-center gap-2">
                           <BarChart2 className="w-4 h-4 text-primary" /> By Category
                         </h3>
@@ -131,7 +131,7 @@ export default function AnalyticsPanel() {
                       </div>
 
                       {/* Severity Pie */}
-                      <div className="bg-foreground/4 border border-border/8 rounded-2xl p-4">
+                      <div className="min-w-0 bg-foreground/4 border border-border/8 rounded-2xl p-4">
                         <h3 className="text-foreground/70 text-sm font-semibold mb-4 flex items-center gap-2">
                           <PieChart className="w-4 h-4 text-accent-cyan" /> By Severity
                         </h3>
@@ -156,7 +156,7 @@ export default function AnalyticsPanel() {
 
                     {/* Hourly Chart */}
                     {hourlyData.length > 0 && (
-                      <div className="bg-foreground/4 border border-border/8 rounded-2xl p-4">
+                      <div className="min-w-0 bg-foreground/4 border border-border/8 rounded-2xl p-4">
                         <h3 className="text-foreground/70 text-sm font-semibold mb-4 flex items-center gap-2">
                           <Activity className="w-4 h-4 text-accent-purple" /> Incidents by Hour (24h)
                         </h3>

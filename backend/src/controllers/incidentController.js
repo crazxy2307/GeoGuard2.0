@@ -6,6 +6,7 @@ const Incident = require('../models/incident');
 const User = require('../models/user');
 const { cacheGet, cacheSet, cacheDelPattern } = require('../config/redis');
 const { verifyIncident, validateIncidentText } = require('../services/aiVerification.service');
+const { requiresEvidence } = require('../domain/evidence');
 
 const createValidation = [
   body('category').notEmpty().trim(),
@@ -76,11 +77,56 @@ const simulateAITags = (category, description) => {
   return [...new Set([...base.slice(0, 2), ...contextual.slice(0, 3), ...descriptive])].slice(0, 6);
 };
 
+// Evidence URLs must be Cloudinary assets of this deployment. Client-supplied media metadata
+// (EXIF, moderation flags) is never trusted; only the URL and its media type are kept.
+const sanitizeMedia = (mediaUrls, mediaMeta) => {
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+  const urls = (Array.isArray(mediaUrls) ? mediaUrls : []).filter(url => {
+    try { const u = new URL(url); return Boolean(cloud) && u.protocol === 'https:' && u.hostname === 'res.cloudinary.com' && !u.username && u.pathname.startsWith(`/${cloud}/`); }
+    catch { return false; }
+  }).slice(0, 5);
+  const metaFor = url => (Array.isArray(mediaMeta) ? mediaMeta : []).find(m => m?.url === url) || {};
+  return { mediaUrls: urls, mediaMeta: urls.map(url => ({ url, thumbnail: url, type: ['video', 'audio'].includes(metaFor(url).type) ? metaFor(url).type : 'image', isSensitive: true })) };
+};
+
+// Runs image/AI assessment after a report is acknowledged. Review flags only ever accumulate:
+// a clean image never clears a text review flag, and vice versa.
+const assessIncident = async (io, incident, { mediaUrls = [], mediaMeta = [], extraReasons = [] } = {}) => {
+  try {
+    const coords = incident.location?.coordinates || [];
+    const aiResult = await verifyIncident({
+      category: incident.category, title: incident.title, description: incident.description || '',
+      severity: incident.severity, mediaUrls, mediaMeta, timestamp: new Date(),
+      location: { lng: coords[0], lat: coords[1], address: incident.address, city: incident.city, country: incident.country },
+    }).catch(() => null);
+    if (!aiResult) return;
+    const reasons = [...extraReasons];
+    if (aiResult.image_verification?.mismatch) reasons.push('image_mismatch');
+    else if (aiResult.needs_review) reasons.push('image_unassessed');
+    const update = {
+      aiConfidence: null, aiTags: aiResult.ai_tags,
+      riskScore: aiResult.risk_score, riskLevel: aiResult.risk_level,
+      isSensitive: aiResult.is_sensitive,
+      'metadata.assessmentSource': aiResult.assessment_source,
+      ...(aiResult.image_verification && { 'metadata.imageAssessment': aiResult.image_verification }),
+    };
+    const flag = aiResult.needs_review || reasons.length > 0;
+    await Incident.findByIdAndUpdate(incident._id, {
+      $set: { ...update, ...(flag && { 'metadata.needsReview': true }) },
+      ...(reasons.length && { $addToSet: { 'metadata.reviewReasons': { $each: reasons } } }),
+    });
+    await emitIncident(io, 'update_incident', { id: incident._id, aiTags: aiResult.ai_tags, riskLevel: aiResult.risk_level, ...(flag && { needsReview: true }) }, incident.location);
+  } catch (err) {
+    console.error('Background AI verification unavailable:', err.name);
+  }
+};
+
 const createIncident = async (req, res) => {
   const clientReportId = req.body.clientReportId;
   let requestFingerprint;
   try {
-    const { category, subcategory, title, description, severity, lng, lat, address, city, country, mediaUrls, mediaMeta } = req.body;
+    const { category, subcategory, title, description, severity, lng, lat, address, city, country } = req.body;
+    const { mediaUrls, mediaMeta } = sanitizeMedia(req.body.mediaUrls, req.body.mediaMeta);
 
     if (!VALID_CATEGORIES.includes(category)) {
       return res.status(400).json({ error: 'Invalid category' });
@@ -88,7 +134,7 @@ const createIncident = async (req, res) => {
 
     const reportedAt = req.body.reportedAt ? new Date(req.body.reportedAt) : new Date();
     if (reportedAt.getTime() > Date.now() + 300000 || reportedAt.getTime() < Date.now() - 72 * 3600000) return res.status(422).json({ error: 'Report time is outside the 72-hour submission window. Review and create a new report.' });
-    requestFingerprint = fingerprint({ category, title, description: description || '', severity: Number(severity), lng: Number(lng), lat: Number(lat), mediaUrls: mediaUrls || [] });
+    requestFingerprint = fingerprint({ category, title, description: description || '', severity: Number(severity), lng: Number(lng), lat: Number(lat), mediaUrls });
     if (clientReportId) {
       const previous = await Incident.findOne({ userId: req.user._id, clientReportId });
       if (previous) {
@@ -103,6 +149,13 @@ const createIncident = async (req, res) => {
         error: textValidation.reason || 'Your report did not pass text verification.',
         verification: textValidation,
       });
+    }
+
+    // Categories that need an on-site photo are accepted only with a pending in-app capture, and
+    // stay hidden until that photo is attached and passes the location/time checks.
+    const evidenceRequired = requiresEvidence(category);
+    if (evidenceRequired && (req.body.mediaPending !== true || mediaUrls.length)) {
+      return res.status(422).json({ error: 'This category needs an on-site photo taken with the in-app camera.', evidenceRequired: true });
     }
 
     // Thumbnail from first media item
@@ -121,14 +174,17 @@ const createIncident = async (req, res) => {
       location: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] },
       address, city, country,
       tags: simulateAITags(category, description),
-      mediaUrls: mediaUrls || [],
-      mediaMeta: mediaMeta || [],
+      mediaUrls,
+      mediaMeta,
       thumbnail,
       mediaPending: req.body.mediaPending === true,
       isFake: false,
-      isActive: true,
+      isActive: !evidenceRequired,
       metadata: {
+        ...(evidenceRequired && { evidence: { required: true, status: 'awaiting_capture' } }),
         textVerification: textValidation || null,
+        needsReview: textValidation?.needs_review === true,
+        reviewReasons: textValidation?.review_reasons || [],
       },
     });
 
@@ -141,44 +197,12 @@ const createIncident = async (req, res) => {
     const populated = await incident.populate('userId', 'name avatarUrl trustScore');
     const plain = populated.toJSON();
 
-    await emitIncident(req.io, 'new_incident', plain);
-    res.status(201).json({ incident: plain });
+    if (!evidenceRequired) await emitIncident(req.io, 'new_incident', plain);
+    res.status(201).json({ incident: plain, ...(evidenceRequired && { evidence: { status: 'awaiting_capture', message: 'Report will be published once its on-site photo is uploaded and checked.' } }), ...(plain.metadata?.needsReview && { review: { reasons: plain.metadata.reviewReasons, message: 'Published as unverified and queued for moderator review.' } }) });
 
-    // Background asynchronous AI verification (including Gemini Vision + location verification)
-    (async () => {
-      try {
-        const aiResult = await verifyIncident({
-          category,
-          title,
-          description,
-          severity: parseInt(severity),
-          mediaUrls: mediaUrls || [],
-          mediaMeta: mediaMeta || [],
-          timestamp: new Date(),
-          location: {
-            lng: parseFloat(lng),
-            lat: parseFloat(lat),
-            address,
-            city,
-            country,
-          },
-        }).catch(() => null);
-
-        if (!aiResult) return;
-
-        await Incident.findByIdAndUpdate(incident._id, {
-          aiConfidence: null, aiTags: aiResult.ai_tags,
-          riskScore: aiResult.risk_score, riskLevel: aiResult.risk_level,
-          isSensitive: aiResult.is_sensitive,
-          'metadata.needsReview': aiResult.needs_review,
-          'metadata.imageAssessment': aiResult.image_verification,
-          'metadata.assessmentSource': aiResult.assessment_source,
-        });
-        await emitIncident(req.io, 'update_incident', { id: incident._id, aiTags: aiResult.ai_tags, riskLevel: aiResult.risk_level }, incident.location);
-      } catch (err) {
-        console.error('Background AI verification unavailable:', err.name);
-      }
-    })();
+    // Background assessment (Gemini Vision + location checks). Photos attached later through the
+    // resumable upload flow are assessed when they are attached.
+    if (mediaUrls.length) assessIncident(req.io, incident, { mediaUrls, mediaMeta });
   } catch (err) {
     if (err.code === 11000 && clientReportId) {
       const existing = await Incident.findOne({ userId: req.user._id, clientReportId });
@@ -222,7 +246,7 @@ const getAll = async (req, res) => {
     const filter = { isActive: true };
     if (category) filter.category = category;
     if (severity) filter.severity = { $gte: parseInt(severity) };
-    if (city) filter.city = new RegExp(city, 'i');
+    if (city) filter.city = require('../domain/safety').literalPattern(city);
 
     const pageNumber = Number(page), pageSize = Number(limit);
     if (!Number.isInteger(pageNumber) || pageNumber < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return res.status(400).json({ error: 'page must be positive and limit must be 1–100.' });
@@ -311,4 +335,4 @@ const confirmIncident = async (req, res) => {
   }
 };
 
-module.exports = { createIncident, getNearby, getAll, getById, voteIncident, deleteIncident, getAnalytics, confirmIncident, createValidation };
+module.exports = { assessIncident, createIncident, getNearby, getAll, getById, voteIncident, deleteIncident, getAnalytics, confirmIncident, createValidation };

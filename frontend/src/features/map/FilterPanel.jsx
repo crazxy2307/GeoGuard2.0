@@ -24,7 +24,7 @@ export default function FilterPanel() {
         whileTap={{ scale: 0.95 }}
         onClick={() => setOpen(true)}
         className={`desktop-only absolute top-24 right-4 z-20 pointer-events-auto
-                   flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold
+                   flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-xl text-sm font-semibold
                    transition-all duration-200 shadow-card
                    ${hasFilters
                      ? 'bg-primary text-on-accent border border-primary/50 shadow-glow-blue'
@@ -58,7 +58,7 @@ export default function FilterPanel() {
                   {/* Category */}
                   <div>
                     <label className="text-xs text-foreground/65 mb-2 block font-semibold">Category</label>
-                    <div className="grid grid-cols-5 gap-1.5">
+                    <div className="fluid-grid [--fluid-min:5.5rem] gap-1.5">
                       {INCIDENT_CATEGORIES.map((cat) => {
                         const active = filters.category === cat.id;
                         return (
@@ -74,7 +74,7 @@ export default function FilterPanel() {
                             } : { border: '1px solid transparent' }}
                           >
                             <span className="text-base">{cat.icon}</span>
-                            <span className="truncate w-full text-center">{cat.label}</span>
+                            <span className="w-full text-center leading-tight hyphens-auto break-words">{cat.label}</span>
                             {active && <Check className="w-2.5 h-2.5" />}
                           </button>
                         );

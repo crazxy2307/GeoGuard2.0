@@ -55,38 +55,42 @@ export default function SafetyTools() {
   const smsNumber = import.meta.env.VITE_SMS_QUERY_NUMBER;
   const updateSafe = !navigation && !useAppStore.getState().reportPanelOpen;
   return <div className="safety-tools">
-    <button onClick={() => setOpen(true)}>{locale === 'hi' ? 'ऑफ़लाइन और सुरक्षा' : 'Offline & safety'}</button>
+    <button className="safety-launcher" onClick={() => setOpen(true)}>{locale === 'hi' ? 'ऑफ़लाइन और सुरक्षा' : 'Offline & safety'}</button>
     <AppDrawer open={open} onClose={() => setOpen(false)} label="safety"><section id="safety-dialog" className="safety-dialog">
       <div className="safety-dialog-header"><h2 id="safety-tools-title">{t("Offline & safety")}</h2></div>
       <nav aria-label={t("Safety settings")}>{[['packs', 'Safety packs'], ['reports', 'Reports'], ['journey', 'Check-ins'], ['settings', 'Settings']].map(([key, label]) => <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{t(label)}</button>)}</nav>
       {message && <p role="status">{t(message)}</p>}
       {tab === 'packs' && <>
         <p>{t("Download public incident metadata for a region. Base maps and new alerts need internet. Packs expire after six hours; each incident retains its own expiry.")}</p>
+        <div className="safety-card">
         <label>{t("Pack name / saved location")}<input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder={t("Home or travel area")} /></label>
-        <label>{t("Latitude")}<input type="number" step="any" value={latitude} onChange={e => setLatitude(e.target.value)} placeholder={location?.lat.toString() || t('Choose latitude')} /></label>
-        <label>{t("Longitude")}<input type="number" step="any" value={longitude} onChange={e => setLongitude(e.target.value)} placeholder={location?.lng.toString() || t('Choose longitude')} /></label>
+        <div className="safety-field-row">
+          <label>{t("Latitude")}<input type="number" step="any" inputMode="decimal" value={latitude} onChange={e => setLatitude(e.target.value)} placeholder={location?.lat.toString() || t('Choose latitude')} /></label>
+          <label>{t("Longitude")}<input type="number" step="any" inputMode="decimal" value={longitude} onChange={e => setLongitude(e.target.value)} placeholder={location?.lng.toString() || t('Choose longitude')} /></label>
+        </div>
         <label>{t("Radius (km)")}<input type="number" min="1" max="50" value={radius} onChange={e => setRadius(e.target.value)} /></label>
-        <button disabled={working} onClick={() => action(download)}>{t(working ? 'Downloading…' : 'Download region')}</button>
+        <button className="safety-primary" disabled={working} onClick={() => action(download)}>{t(working ? 'Downloading…' : 'Download region')}</button>
+        </div>
         {navigation && <><p>{t("The selected route geometry and instructions can be saved with a union of regional downloads. Centers are rounded to 0.01°; coverage circles are shown in pack details. No offline rerouting.")}</p><button disabled={working} onClick={() => action(async () => {
           if (!navigator.onLine) throw new Error('Reconnect to download the route corridor.');
           await downloadRoutePack(owner, navigation.route, Number(radius), (position, radius) => synchronize(owner, position, radius, { fetchPage: incidentsApi.sync, isCurrent: () => ownerOf(useAppStore.getState().user) === owner }), name);
           setMessage('Route corridor downloaded as timestamped regional snapshots.');
         })}>{t("Download route corridor")}</button></>}
-        <p>{storage.quota ? `${Math.round((storage.quota - storage.usage) / 1048576)} MB available` : 'Storage estimate unavailable'} · {storage.persistent ? 'Persistent storage granted' : 'Browser may evict data'}</p>
+        <p className="safety-caption">{storage.quota ? `${Math.round((storage.quota - storage.usage) / 1048576)} MB available` : 'Storage estimate unavailable'} · {storage.persistent ? 'Persistent storage granted' : 'Browser may evict data'}</p>
         <button onClick={() => action(async () => { const granted = await navigator.storage?.persist?.(); setMessage(granted ? 'Persistent storage granted.' : 'Persistent storage not granted. Export important notes separately.'); })}>{t("Request persistent storage")}</button>
-        {packs.map(pack => <article key={pack.id}>
-          <h3>{pack.name}</h3><p>{pack.radius} {t("km around")} {pack.region.lat.toFixed(3)}, {pack.region.lng.toFixed(3)} · {Math.ceil(pack.bytes / 1024)}{t("KB")}<br />{t("Updated")} {new Date(pack.createdAt).toLocaleString()} · {Date.now() > pack.expiresAt ? t('Expired') : `${t('Expires')} ${new Date(pack.expiresAt).toLocaleString()}`}</p>
+        {packs.map(pack => <article key={pack.id} data-state={Date.now() > pack.expiresAt ? 'expired' : 'active'}>
+          <h3>{pack.name}</h3><p>{pack.radius} {t("km around")} {pack.region.lat.toFixed(3)}, {pack.region.lng.toFixed(3)} · {Math.ceil(pack.bytes / 1024)}{t("KB")}<br />{t("Updated")} {new Date(pack.createdAt).toLocaleString()} · <span className="pack-status">{Date.now() > pack.expiresAt ? t('Expired') : `${t('Expires')} ${new Date(pack.expiresAt).toLocaleString()}`}</span></p>
           <button onClick={() => { setLatitude(String(pack.region.lat)); setLongitude(String(pack.region.lng)); setRadius(pack.radius); setName(pack.name); setMessage('Region selected. Download to refresh it, then delete the older pack.'); }}>{t("Select for refresh")}</button>
           <button onClick={() => action(() => deletePack(owner, pack.id))}>{t("Delete pack")}</button>
           <details><summary>{t("Coverage, saved reports and route")}</summary><p>{(pack.regions || [pack.region]).map(region => `${region.lat.toFixed(2)}, ${region.lng.toFixed(2)}`).join("; ")} · {pack.radius}{t("km around each center")}</p><p>{pack.guidelines}</p>{pack.route && <p>{t("Saved route:")} {(pack.route.distance / 1000).toFixed(1)}{t("km. Offline rerouting unavailable.")}</p>}{pack.route?.steps?.map((step, index) => <p key={index}>{step.maneuver?.instruction}</p>)}{pack.records.map(incident => <p key={incident.id}>{incident.title} · {t(incident.isVerified ? 'Verified' : 'Unverified')} · {location ? `${Math.round(distanceM(location, incident))} m, bearing ${Math.round(bearing(location, incident))}°` : `${incident.lat}, ${incident.lng}`} {t("· active until")} {new Date(incident.activeUntil).toLocaleString()}</p>)}</details>
         </article>)}
-        {!packs.length && <p>{t("No safety packs saved for this account.")}</p>}
+        {!packs.length && <p className="safety-empty">{t("No safety packs saved for this account.")}</p>}
       </>}
       {tab === 'reports' && <>
         <p>{t("Reports are submitted only after server acknowledgment. Unsubmitted reports stay on this device for the same account after logout. Do not clear site storage while reports are pending.")}</p>
         <p>{t("When report metadata is acknowledged before its attachments, the text report is already on the server. Attachment status remains separate until completion.")}</p>
-        {reports.map(report => <article key={report.id}><h3>{report.payload.title}</h3><p>{t(report.status.replaceAll('_', ' '))} · {new Date(report.createdAt).toLocaleString()}{report.error && ` · ${report.error}`}</p>{report.serverId && <p>{t('Server acknowledged the text report. Pending attachments may still need upload.')}</p>}{['failed', 'requires_action', 'saved_offline', 'pending'].includes(report.status) && <button onClick={() => action(async () => { await retryReport(owner, report); window.dispatchEvent(new Event('geoguard:sync')); })}>{t("Retry")}</button>}{report.status !== 'uploading' && <button onClick={() => { if (window.confirm(t(report.serverId || report.status === 'submitted' ? 'Remove this local record and pending attachments? The server report remains published.' : 'Delete this unsubmitted report and its attachments permanently?'))) action(async () => { await remove('pendingReports', owner, report.id); await remove('pendingMedia', owner, report.id); }); }}>{t('Delete local')} {t(report.status === 'submitted' ? 'receipt' : 'report')}</button>}</article>)}
-        {!reports.length && <p>{t("No queued reports for this account.")}</p>}
+        {reports.map(report => <article key={report.id}><h3>{report.payload.title}</h3><p><span className="report-status" data-status={report.status}>{t(report.status.replaceAll('_', ' '))}</span> · {new Date(report.createdAt).toLocaleString()}{report.error && ` · ${report.error}`}</p>{report.serverId && <p>{t('Server acknowledged the text report. Pending attachments may still need upload.')}</p>}{['failed', 'requires_action', 'saved_offline', 'pending'].includes(report.status) && <button onClick={() => action(async () => { await retryReport(owner, report); window.dispatchEvent(new Event('geoguard:sync')); })}>{t("Retry")}</button>}{report.status !== 'uploading' && <button onClick={() => { if (window.confirm(t(report.serverId || report.status === 'submitted' ? 'Remove this local record and pending attachments? The server report remains published.' : 'Delete this unsubmitted report and its attachments permanently?'))) action(async () => { await remove('pendingReports', owner, report.id); await remove('pendingMedia', owner, report.id); }); }}>{t('Delete local')} {t(report.status === 'submitted' ? 'receipt' : 'report')}</button>}</article>)}
+        {!reports.length && <p className="safety-empty">{t("No queued reports for this account.")}</p>}
       </>}
       {tab === 'journey' && <JourneyCheckIn />}
       {tab === 'settings' && <>
@@ -98,10 +102,10 @@ export default function SafetyTools() {
         <label><input type="checkbox" checked={daylight} onChange={e => set({ daylight: e.target.checked })} />{t("Daylight contrast")}</label>
         <label>{t("Essential workflow language")}<select value={locale} onChange={e => { set({ locale: e.target.value }); document.documentElement.lang = e.target.value; }}><option value="en">{t("English")}</option><option value="hi">हिन्दी</option></select></label>
         <h3>{t("Location fallback")}</h3><p>{t("Browser location may use GPS, Wi-Fi or cellular assistance; its source is not exposed. Manual positions have unknown accuracy.")}</p>
-        <label>{t("Manual latitude")}<input type="number" step="any" value={latitude} onChange={e => setLatitude(e.target.value)} /></label><label>{t("Manual longitude")}<input type="number" step="any" value={longitude} onChange={e => setLongitude(e.target.value)} /></label>
+        <div className="safety-field-row"><label>{t("Manual latitude")}<input type="number" step="any" inputMode="decimal" value={latitude} onChange={e => setLatitude(e.target.value)} /></label><label>{t("Manual longitude")}<input type="number" step="any" inputMode="decimal" value={longitude} onChange={e => setLongitude(e.target.value)} /></label></div>
         <button onClick={() => action(async () => { if (!latitude || !longitude) throw new Error('Enter both coordinates.'); const position = browserLocation.manual(latitude, longitude); useAppStore.getState().setUserLocation(position); useAppStore.getState().setMapFocus({ ...position, zoom: 13 }); setMessage('Manual position selected, accuracy unknown.'); })}>{t("Use manual position")}</button>
         <h3>{t("Installation and offline startup")}</h3><p>{t(pwa.ready ? 'Offline shell ready on this device.' : pwa.error || 'Offline shell not ready. Reconnect and wait for download. Development server does not install a service worker.')}</p>
-        {install ? <button onClick={async () => { await install.prompt(); setInstall(null); }}>{t("Install GeoGuard")}</button> : <p>{t("On iPhone/iPad: open in Safari, tap Share, then Add to Home Screen. Other browsers: use their Install or Add to Home Screen menu when available.")}</p>}
+        {install ? <button className="safety-primary" onClick={async () => { await install.prompt(); setInstall(null); }}>{t("Install GeoGuard")}</button> : <p>{t("On iPhone/iPad: open in Safari, tap Share, then Add to Home Screen. Other browsers: use their Install or Add to Home Screen menu when available.")}</p>}
         {pwa.update && <button disabled={!updateSafe} onClick={() => { if (updateSafe) { navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true }); activateUpdate(); } }}>{t("Apply update (close other tabs, end journey and save report first)")}</button>}{pwa.blocked && <p>{pwa.blocked}</p>}
         <h3>{t("Alerts")}</h3><p>{t("Push needs internet, explicit permission and supported browser installation. No SMS fallback is inferred from a disconnected socket.")}</p>
         <label>{t("Subscribed area")}<select value={pushArea} onChange={event => setPushArea(event.target.value)}><option value="current">{t("Recently known position (fixed area)")}</option>{packs.map(pack => <option key={pack.id} value={pack.id}>{pack.name}{pack.regions?.length > 1 ? ' — route corridor' : ''}</option>)}</select></label>

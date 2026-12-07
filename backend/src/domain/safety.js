@@ -10,12 +10,15 @@ function publicIncident(record) {
     severity: record.severity, lat: record.location?.coordinates?.[1] ?? record.lat,
     lng: record.location?.coordinates?.[0] ?? record.lng, isActive: record.isActive,
     isVerified: record.isVerified === true, isFake: record.isFake === true,
+    needsReview: record.metadata?.needsReview === true || record.needsReview === true,
     activeUntil: record.activeUntil, expiresAt: record.expiresAt, createdAt: record.createdAt,
     updatedAt: record.updatedAt, locationAccuracy: record.locationAccuracy ?? null,
     upvotes: record.upvotes ?? 0, downvotes: record.downvotes ?? 0,
     confirmCount: record.confirmCount ?? 0, commentCount: record.commentCount ?? 0,
   };
 }
+// User search text as a literal, case-insensitive pattern (never as regular-expression syntax).
+const literalPattern = value => new RegExp(String(value).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 const fingerprint = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 function diffSnapshot(previous, current) {
   const before = new Map(previous.map(i => [i.id, fingerprint(i)]));
@@ -29,4 +32,4 @@ function parseSmsQuery(body, now = Date.now()) {
   if (timestamp > now + 60000 || timestamp < now - 3600000) throw new Error('Location timestamp must be within the last hour.');
   return { lat: Number(match[1]), lng: Number(match[2]), accuracy: match[3] === 'UNKNOWN' ? null : Number(match[3]), timestamp };
 }
-module.exports = { uuid, coordinates, publicIncident, diffSnapshot, fingerprint, parseSmsQuery };
+module.exports = { uuid, coordinates, literalPattern, publicIncident, diffSnapshot, fingerprint, parseSmsQuery };
