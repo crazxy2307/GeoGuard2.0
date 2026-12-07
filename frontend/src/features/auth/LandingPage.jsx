@@ -1,7 +1,22 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion';
 import { Shield, Zap, Map, Users, AlertTriangle, ArrowRight, Activity, Sun, Moon } from 'lucide-react';
-import { InteractiveMarketGlobe } from '../../components/globe/globe';
+// The 3D globe (three.js + globe.gl) is only shown on large screens, so phones never download it.
+const InteractiveMarketGlobe = lazy(() => import('../../components/globe/globe').then(m => ({ default: m.InteractiveMarketGlobe })));
+const LARGE_SCREEN = '(min-width: 1024px)';
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const list = window.matchMedia?.(query);
+    if (!list) return undefined;
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener('change', update);
+    return () => list.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
 import Button from '../../components/ui/Button';
 import AuthModal from './AuthModal';
 import useAppStore from '../../store/useAppStore';
@@ -14,6 +29,7 @@ function Counter({ end, suffix = '' }) {
   const [n, setN] = useState(0);
 
   useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setN(end); return; }
     let current = 0;
     const step = end / 90;
     const t = setInterval(() => {
@@ -78,6 +94,7 @@ const STATS = [
 /* ── Main component ────────────────────────────────────── */
 export default function LandingPage({ onEnterApp }) {
   const [authOpen, setAuthOpen] = useState(false);
+  const largeScreen = useMediaQuery(LARGE_SCREEN);
   const {
     theme, toggleTheme, isAuthenticated, user, logout,
     setAnalyticsPanelOpen, setRoutingPanelOpen, setSosActive,
@@ -119,33 +136,37 @@ export default function LandingPage({ onEnterApp }) {
         </div>
 
         {/* Nav */}
-        <nav className="relative z-10 flex items-center justify-between px-6 py-5 max-w-7xl mx-auto w-full">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
+        <nav className="relative z-10 flex items-center justify-between gap-3 px-4 sm:px-6 py-4 sm:py-5 max-w-7xl mx-auto w-full">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
               <Shield className="w-5 h-5 text-primary" />
             </div>
-            <span className={`font-bold text-lg tracking-tight ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
+            <span className={`hidden min-[400px]:inline font-bold text-lg tracking-tight ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
               GeoGuard
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={toggleTheme}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200
+              aria-label={isDark ? 'Switch to light appearance' : 'Switch to dark appearance'}
+              title={isDark ? 'Light appearance' : 'Dark appearance'}
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200
                 ${isDark ? 'bg-foreground/8 hover:bg-foreground/12 text-foreground/70 border border-border/10' : 'bg-black/5 hover:bg-black/10 text-black/60 border border-black/10'}`}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             {isAuthenticated ? (
-              <div className="flex items-center gap-3 ml-2">
-                <img
-                  src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=random`}
-                  alt="User"
-                  className="w-8 h-8 rounded-full border border-border/20 cursor-pointer hover:border-primary/50 transition-colors"
-                  onClick={() => setMenuOpen(true)}
-                  title="Open Menu"
-                />
-                <Button variant="ghost" size="sm" onClick={logout} className={isDark ? '' : '!text-[#0F172A]'}>Logout</Button>
+              <div className="flex items-center gap-2 sm:gap-3 sm:ml-2">
+                <button type="button" onClick={() => setMenuOpen(true)} title="Open Menu" aria-label="Open menu"
+                  className="grid place-items-center w-11 h-11 rounded-full">
+                  <img
+                    src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=random`}
+                    alt=""
+                    className="w-8 h-8 rounded-full border border-border/20 hover:border-primary/50 transition-colors"
+                  />
+                </button>
+                {/* On phones, sign-out stays one tap away in the account menu. */}
+                <Button variant="ghost" size="sm" onClick={logout} className={`hidden sm:inline-flex ${isDark ? '' : '!text-[#0F172A]'}`}>Logout</Button>
                 <Button size="sm" onClick={onEnterApp}>Launch App</Button>
               </div>
             ) : (
@@ -161,9 +182,9 @@ export default function LandingPage({ onEnterApp }) {
         </nav>
 
         {/* Hero body: text left, globe right */}
-        <div className="relative z-10 flex-1 flex items-center max-w-7xl mx-auto w-full px-6 pb-12 pt-4">
+        <div className="relative z-10 flex-1 flex items-center max-w-7xl mx-auto w-full px-4 sm:px-6 pb-12 pt-4">
           {/* Text */}
-          <div className="flex-1 max-w-xl">
+          <div className="flex-1 min-w-0 max-w-xl">
             <motion.div
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
@@ -180,14 +201,14 @@ export default function LandingPage({ onEnterApp }) {
                 Real-Time Safety Intelligence
               </div>
 
-              <h1 className={`text-5xl md:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
+              <h1 className={`text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
                 Stay Safe.{' '}
                 <span className="bg-gradient-to-r from-primary to-accent-cyan bg-clip-text text-transparent">
                   Stay Ahead.
                 </span>
               </h1>
 
-              <p className={`text-lg leading-relaxed ${isDark ? 'text-foreground/55' : 'text-[#0F172A]/55'}`}>
+              <p className={`text-base sm:text-lg leading-relaxed ${isDark ? 'text-foreground/55' : 'text-[#0F172A]/55'}`}>
                 Real-time crowdsourced safety intelligence powered by community,
                 AI analysis, and live map visualization. Know what's happening
                 around you before it affects you.
@@ -205,7 +226,7 @@ export default function LandingPage({ onEnterApp }) {
               </div>
 
               {/* Inline stats */}
-              <div className="flex items-center gap-6 pt-2">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
                 {[{ v: '24K+', l: 'Users' }, { v: '340', l: 'Cities' }, { v: '3s', l: 'Response' }].map(({ v, l }) => (
                   <div key={l}>
                     <div className={`text-xl font-black ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>{v}</div>
@@ -235,7 +256,7 @@ export default function LandingPage({ onEnterApp }) {
               {/* Glow behind globe */}
               <div className="absolute inset-1/4 rounded-full bg-blue-500/20 blur-[60px] pointer-events-none" />
               <div className="w-[480px] h-[480px]">
-                <InteractiveMarketGlobe />
+                {largeScreen && <Suspense fallback={null}><InteractiveMarketGlobe /></Suspense>}
               </div>
             </div>
           </motion.div>
@@ -243,9 +264,9 @@ export default function LandingPage({ onEnterApp }) {
       </section>
 
       {/* ── Stats bar ───────────────────────────────────── */}
-      <section className={`relative py-14 px-6 ${isDark ? 'border-y border-border/8' : 'border-y border-black/8'}`}>
+      <section className={`relative py-14 px-4 sm:px-6 ${isDark ? 'border-y border-border/8' : 'border-y border-black/8'}`}>
         <div className="gradient-divider absolute top-0 inset-x-0" />
-        <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-10">
+        <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-8 sm:gap-10">
           {STATS.map((s, i) => (
             <motion.div
               key={s.label}
@@ -255,7 +276,7 @@ export default function LandingPage({ onEnterApp }) {
               transition={{ delay: i * 0.08 }}
               className="text-center"
             >
-              <div className={`text-3xl md:text-4xl font-black mb-1 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
+              <div className={`text-[clamp(1.25rem,6vw,2.25rem)] font-black mb-1 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
                 <Counter end={s.value} suffix={s.suffix} />
               </div>
               <div className="micro-label">{s.label}</div>
@@ -266,7 +287,7 @@ export default function LandingPage({ onEnterApp }) {
       </section>
 
       {/* ── Features ────────────────────────────────────── */}
-      <section className="py-24 px-6 max-w-6xl mx-auto">
+      <section className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -274,7 +295,7 @@ export default function LandingPage({ onEnterApp }) {
           className="text-center mb-14"
         >
           <div className="micro-label mb-3 text-primary">CAPABILITIES</div>
-          <h2 className={`text-4xl font-black mb-4 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
+          <h2 className={`text-3xl sm:text-4xl font-black mb-4 ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
             Everything you need to stay safe
           </h2>
           <p className={`text-lg max-w-2xl mx-auto ${isDark ? 'text-foreground/65' : 'text-[#0F172A]/50'}`}>
@@ -291,7 +312,10 @@ export default function LandingPage({ onEnterApp }) {
               viewport={{ once: true }}
               transition={{ delay: i * 0.08 }}
               onClick={() => handleFeatureClick(action)}
-              className="cursor-pointer"
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleFeatureClick(action); } }}
+              role="button"
+              tabIndex={0}
+              className="cursor-pointer rounded-2xl"
             >
               <TiltCard className="h-full">
                 <div className={`relative h-full p-6 rounded-2xl border transition-all duration-300 overflow-hidden group
@@ -321,7 +345,7 @@ export default function LandingPage({ onEnterApp }) {
       </section>
 
       {/* ── CTA ─────────────────────────────────────────── */}
-      <section className="py-24 px-6 text-center max-w-2xl mx-auto">
+      <section className="py-16 sm:py-24 px-4 sm:px-6 text-center max-w-2xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -329,7 +353,7 @@ export default function LandingPage({ onEnterApp }) {
           className="space-y-6"
         >
           <div className="micro-label text-primary mb-4">GET STARTED</div>
-          <h2 className={`text-4xl font-black ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
+          <h2 className={`text-3xl sm:text-4xl font-black ${isDark ? 'text-foreground' : 'text-[#0F172A]'}`}>
             Start protecting your community today
           </h2>
           <p className={isDark ? 'text-foreground/65' : 'text-[#0F172A]/50'}>

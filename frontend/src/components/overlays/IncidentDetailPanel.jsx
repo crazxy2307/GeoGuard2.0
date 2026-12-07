@@ -335,13 +335,19 @@ export default function IncidentDetailPanel({ onClose }) {
                 <div className="flex items-center gap-2 flex-1 min-w-0">
                   <span className="text-2xl">{cat?.icon || '📍'}</span>
                   <div className="min-w-0">
-                    <h3 className="text-foreground font-bold text-sm truncate">{incident.title}</h3>
+                    <h3 className="incident-title text-foreground font-bold text-sm truncate">{incident.title}</h3>
                     <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                       <CategoryBadge {...cat} />
                       <SeverityBadge severity={incident.severity} />
                       {incident.isVerified && (
                         <span className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
                           <Shield className="w-2.5 h-2.5" /> Verified
+                        </span>
+                      )}
+                      {!incident.isVerified && (incident.needsReview || incident.metadata?.needsReview) && (
+                        <span title="An automated check flagged this report; a moderator has not reviewed it yet."
+                          className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                          Under review
                         </span>
                       )}
                     </div>

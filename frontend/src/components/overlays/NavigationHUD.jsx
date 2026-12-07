@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Navigation, X, CheckCircle, ArrowUp, ArrowUpRight, ArrowDownRight, ArrowDownLeft, ArrowUpLeft, CornerUpRight, CornerUpLeft, RotateCcw, Flag } from "lucide-react";
+import { Navigation, X, CheckCircle, ChevronUp, ChevronDown, ArrowUp, ArrowUpRight, ArrowDownRight, ArrowDownLeft, ArrowUpLeft, CornerUpRight, CornerUpLeft, RotateCcw, Flag } from "lucide-react";
 import useAppStore from '../../store/useAppStore';
 
 function formatDuration(seconds) {
@@ -106,6 +106,18 @@ export default function NavigationHUD({ onStop }) {
     () => findCurrentStep(navigation?.steps, userLocation),
     [navigation?.steps, userLocation]
   );
+  const [expanded, setExpanded] = useState(false);
+  const card = useRef(null);
+  const active = journeyActive && !!navigation;
+
+  // On phones the HUD is a bottom sheet; publish its height so floating map controls sit above it.
+  useEffect(() => {
+    const element = card.current, dashboard = element?.closest('.map-dashboard');
+    if (!active || !element || !dashboard || !window.matchMedia('(max-width: 767px)').matches) return undefined;
+    const observer = new ResizeObserver(() => dashboard.style.setProperty('--m-sheet-h', `${element.offsetHeight}px`));
+    observer.observe(element);
+    return () => { observer.disconnect(); dashboard.style.removeProperty('--m-sheet-h'); };
+  }, [active]);
 
   return (
     <AnimatePresence>
@@ -115,9 +127,9 @@ export default function NavigationHUD({ onStop }) {
           initial={{ y: -80, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -80, opacity: 0 }}
-          className="absolute top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
+          className="nav-hud absolute top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
         >
-          <div className="bg-surface/95 backdrop-blur-2xl border border-border/15 rounded-2xl shadow-card overflow-hidden min-w-[380px] max-w-[440px]">
+          <div ref={card} data-expanded={expanded || undefined} className="nav-hud-card bg-surface/95 backdrop-blur-2xl border border-border/15 rounded-2xl shadow-card overflow-hidden min-w-[380px] max-w-[440px]">
 
             {/* ── Current maneuver instruction ─────────── */}
             {stepInfo.current && (
@@ -125,7 +137,7 @@ export default function NavigationHUD({ onStop }) {
                 key={stepInfo.index}
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="px-4 pt-3 pb-2 flex items-center gap-3"
+                className="nav-hud-step px-4 pt-3 pb-2 flex items-center gap-3"
               >
                 {/* Arrow icon */}
                 <motion.div
@@ -155,12 +167,16 @@ export default function NavigationHUD({ onStop }) {
                     {stepInfo.current.maneuver?.instruction || stepInfo.current.name || 'Continue ahead'}
                   </p>
                 </div>
+                <button type="button" className="nav-hud-toggle mobile-only" aria-expanded={expanded}
+                  aria-label={expanded ? 'Show less route detail' : 'Show more route detail'} onClick={() => setExpanded(!expanded)}>
+                  {expanded ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
+                </button>
               </motion.div>
             )}
 
             {/* ── Next maneuver preview ───────────────── */}
             {stepInfo.next && (
-              <div className="mx-4 mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-foreground/4 border border-border/6">
+              <div className="nav-hud-next mx-4 mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-foreground/4 border border-border/6">
                 <span className="text-foreground/65 text-[9px] uppercase tracking-wider font-semibold">Then</span>
                 {(() => {
                   const NextIcon = getManeuverIcon(stepInfo.next);
@@ -178,7 +194,7 @@ export default function NavigationHUD({ onStop }) {
             )}
 
             {/* ── Stats bar ──────────────────────────── */}
-            <div className="flex items-center gap-1 px-4 py-2.5 border-t border-border/8">
+            <div className="nav-hud-stats flex items-center gap-1 px-4 py-2.5 border-t border-border/8">
               {/* Pulsing navigation icon */}
               <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center flex-shrink-0 mr-1">
                 <Navigation className="w-4 h-4 text-emerald-400 animate-pulse" />
@@ -209,8 +225,9 @@ export default function NavigationHUD({ onStop }) {
               {/* Stop button */}
               <button
                 onClick={onStop}
-                className="w-8 h-8 rounded-lg bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 hover:bg-red-500/30 transition-colors flex-shrink-0 ml-1"
+                className="nav-hud-stop w-8 h-8 rounded-lg bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 hover:bg-red-500/30 transition-colors flex-shrink-0 ml-1"
                 title="Stop navigation"
+                aria-label="Stop navigation"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -218,7 +235,7 @@ export default function NavigationHUD({ onStop }) {
 
             {/* ── Step progress ───────────────────────── */}
             {navigation.steps?.length > 0 && (
-              <div className="px-4 pb-2.5">
+              <div className="nav-hud-progress px-4 pb-2.5">
                 <div className="flex items-center gap-1">
                   <div className="flex-1 h-1 bg-foreground/8 rounded-full overflow-hidden">
                     <motion.div

@@ -58,9 +58,14 @@ export default function ProfilePanel({ open, onClose }) {
                       getInitials(user.name)
                     )}
                   </div>
-                  <label className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                    <Camera className="w-5 h-5 text-foreground" />
-                    <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                  {/* Touch screens have no hover, so they keep a visible camera badge. */}
+                  <label className="absolute inset-0 flex items-end justify-end p-1 rounded-2xl cursor-pointer transition-opacity focus-within:outline focus-within:outline-2 focus-within:outline-blue-400
+                    [@media(hover:hover)]:items-center [@media(hover:hover)]:justify-center [@media(hover:hover)]:p-0 [@media(hover:hover)]:bg-black/50 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                    <span className="sr-only">Change profile photo</span>
+                    <span className="grid place-items-center w-7 h-7 rounded-full bg-black/60 [@media(hover:hover)]:bg-transparent">
+                      <Camera className="w-4 h-4 text-white" />
+                    </span>
+                    <input type="file" accept="image/*" onChange={handleAvatarUpload} className="sr-only" />
                   </label>
                   {uploading && (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-2xl">
@@ -138,6 +143,7 @@ export default function ProfilePanel({ open, onClose }) {
                         </div>
                         <button
                           onClick={() => removeEmergencyContact(i)}
+                          aria-label={`Remove ${c.name || 'contact'}`}
                           className="text-foreground/65 hover:text-red-400 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

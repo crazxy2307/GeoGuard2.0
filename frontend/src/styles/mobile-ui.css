@@ -1,0 +1,439 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════
+   Phone interface (≤767px).
+   Every rule in this file is inside the phone breakpoint, so tablet and desktop layouts are
+   never affected. Components expose neutral hook classes (topbar-*, nav-hud-*, sos-*,
+   routes-*, safety-*) that carry no styles outside this file.
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+
+  /* ── Design tokens ─────────────────────────────────────────────────────────────────── */
+  :root {
+    --m-gutter: 16px;
+    --m-radius: 12px;
+    --m-radius-sm: 10px;
+    --m-control: 44px;
+    --m-cta: 48px;
+    --m-safe-top: env(safe-area-inset-top);
+    --m-safe-bottom: env(safe-area-inset-bottom);
+    --m-header-top: calc(8px + var(--m-safe-top));
+    --m-header-h: 44px;
+    --m-header-bottom: calc(var(--m-header-top) + var(--m-header-h));
+    --m-nav-h: calc(60px + var(--m-safe-bottom));
+    --m-surface: rgb(var(--surface));
+    --m-card: rgb(var(--surface-2));
+    --m-raised: rgb(var(--surface-3));
+    --m-line: rgb(var(--border-base) / .1);
+    --m-line-strong: rgb(var(--border-base) / .18);
+    --m-muted: rgb(var(--fg) / .7);
+    --m-text-title: 20px;
+    --m-text-body: 15px;
+    --m-text-small: 13px;
+    --m-text-caption: 12px;
+    --m-danger: #dc2626;
+  }
+  .light { --m-danger: #b91c1c; }
+
+  html, body, #root { height: 100dvh; }
+  .mobile-only { display: block; }
+  .desktop-only { display: none !important; }
+
+  /* Map layout: the bottom sheet height (nearby list or route HUD) drives where floating
+     controls sit, so nothing overlaps when a sheet grows. */
+  .map-dashboard {
+    --m-sheet-h: 52px;
+    --m-float-bottom: calc(var(--m-nav-h) + var(--m-sheet-h) + 34px);
+  }
+  .map-dashboard[data-journey] { --m-sheet-h: 132px; }
+
+  /* ── Header: brand mark · search · menu ───────────────────────────────────────────── */
+  .map-topbar { top: var(--m-header-top); left: 12px; right: 12px; }
+  .map-topbar > div { gap: 8px; }
+  .topbar-brand {
+    width: var(--m-control); height: var(--m-control); padding: 0; justify-content: center;
+    border-radius: var(--m-radius); background: var(--m-surface); border: 1px solid var(--m-line);
+  }
+  .topbar-brand-text { display: none; }
+  .topbar-search { min-width: 0; }
+  .topbar-search > .glass-panel {
+    border-radius: var(--m-radius); background: var(--m-surface); border: 1px solid var(--m-line);
+  }
+  .topbar-search > .glass-panel > div { height: 42px; padding: 0 12px; gap: 10px; }
+  .topbar-search input { min-height: 42px; padding: 0; text-overflow: ellipsis; }
+  .topbar-search input::placeholder { color: var(--m-muted); }
+  .map-topbar .desktop-secondary { display: none; }
+  .topbar-actions > button:not(:last-child) { display: none; }
+  .topbar-actions > button:last-child {
+    width: var(--m-control); height: var(--m-control); border-radius: var(--m-radius);
+    background: var(--m-surface); border: 1px solid var(--m-line);
+  }
+
+  /* Connection notice sits under the header as one compact card. */
+  .safety-status {
+    top: calc(var(--m-header-bottom) + 8px); left: 12px; right: 12px; width: auto; max-width: none;
+    transform: none; padding: 8px 12px; border-radius: var(--m-radius-sm); font-size: var(--m-text-caption);
+    line-height: 1.45; color: var(--m-muted); background: rgb(var(--surface) / .96); border: 1px solid var(--m-line);
+  }
+  .safety-status-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .safety-status[data-expanded] .safety-status-line { white-space: normal; }
+  .safety-status-line:first-child > span:first-child { color: rgb(var(--fg)); font-weight: 600; }
+  .offline-map-notice {
+    top: calc(var(--m-header-bottom) + 70px); left: 12px; right: 12px; width: auto; max-width: none;
+    transform: none; border-radius: var(--m-radius-sm); font-size: var(--m-text-small);
+  }
+  .notification-stack { top: calc(var(--m-header-bottom) + 8px) !important; width: calc(100% - 24px) !important; }
+  .toast-stack { top: calc(var(--m-header-bottom) + 8px); right: 12px; left: 12px; max-height: 30dvh; overflow: auto; }
+  .toast-stack button { min-height: 44px; min-width: 32px; }
+
+  /* ── Bottom navigation ─────────────────────────────────────────────────────────────── */
+  .mobile-navigation {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; height: var(--m-nav-h);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px 4px var(--m-safe-bottom); color: var(--m-muted);
+    background: var(--m-surface); border-top: 1px solid var(--m-line);
+  }
+  .mobile-navigation button {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    gap: 4px; min-height: 48px; padding-top: 5px; font-size: var(--m-text-caption); font-weight: 500;
+  }
+  .mobile-navigation button svg { position: relative; z-index: 1; width: 22px; height: 22px; }
+  /* Active section: a pill behind the icon, as in native tab bars. */
+  .mobile-navigation button::before {
+    content: ''; position: absolute; top: 1px; left: 50%; width: 56px; height: 30px; margin-left: -28px;
+    border-radius: 15px; background: transparent; transition: background-color .15s ease;
+  }
+  .mobile-navigation button[aria-current] { color: rgb(var(--fg)); font-weight: 600; }
+  .mobile-navigation button[aria-current]::before { background: rgb(var(--primary) / .22); }
+  .mobile-navigation .emergency-link { color: #f87171; font-weight: 600; }
+  .mobile-navigation button:focus-visible { outline-offset: -3px; }
+
+  /* ── Nearby / alerts sheet ─────────────────────────────────────────────────────────── */
+  .nearby-sheet {
+    position: absolute; left: 0; right: 0; bottom: var(--m-nav-h); z-index: 25;
+    max-height: var(--m-sheet-h); overflow: hidden; color: rgb(var(--fg));
+    background: var(--m-surface); border-top: 1px solid var(--m-line); border-radius: 16px 16px 0 0;
+  }
+  .nearby-sheet.expanded { max-height: min(60dvh, 480px); overflow-y: auto; overscroll-behavior: contain; }
+  .sheet-heading {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center;
+    padding: 0 6px 0 16px; background: var(--m-surface);
+  }
+  .sheet-heading::before {
+    content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: rgb(var(--fg) / .22);
+  }
+  .sheet-heading button {
+    flex: 1; min-height: 52px; padding-top: 6px; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; text-align: left; font-size: var(--m-text-body);
+  }
+  .sheet-heading button + button { flex: none; width: var(--m-control); justify-content: center; }
+  .sheet-content { padding: 0 var(--m-gutter) var(--m-gutter); font-size: 14px; }
+  .sheet-content > p { margin: 2px 0 8px; color: var(--m-muted); font-size: var(--m-text-small); line-height: 1.45; }
+  .sheet-content article { padding: 12px 0; border-top: 1px solid var(--m-line); }
+  .sheet-content article p { margin: 2px 0 0; color: var(--m-muted); font-size: var(--m-text-small); }
+  .incident-row { display: block; width: 100%; min-height: 60px; padding: 10px 0; text-align: left; border-top: 1px solid var(--m-line); }
+  .incident-row strong, .incident-row span { display: block; }
+  .incident-row strong { font-size: var(--m-text-body); font-weight: 600; }
+  .incident-row span { margin-top: 2px; color: var(--m-muted); font-size: var(--m-text-small); }
+
+  /* ── Floating map controls ─────────────────────────────────────────────────────────── */
+  .map-controls { left: 12px; bottom: var(--m-float-bottom); }
+  .map-controls button {
+    width: var(--m-control); height: var(--m-control); border-radius: var(--m-radius);
+    background: var(--m-surface); border: 1px solid var(--m-line);
+  }
+  .map-controls button:not(:last-child) { display: none; }
+  .mobile-report {
+    position: fixed; right: 12px; bottom: var(--m-float-bottom); z-index: 24;
+    display: flex; align-items: center; gap: 8px; height: var(--m-control); padding: 0 16px;
+    border-radius: var(--m-radius); background: rgb(var(--primary)); color: #fff;
+    font-size: var(--m-text-body); font-weight: 600; box-shadow: 0 4px 14px rgb(0 0 0 / .28);
+  }
+  .safety-tools { right: 12px; bottom: calc(var(--m-float-bottom) + var(--m-control) + 10px); }
+  .safety-tools > .safety-launcher {
+    height: 40px; min-height: 40px; margin: 0; padding: 0 14px; border-radius: var(--m-radius);
+    background: var(--m-surface); border: 1px solid var(--m-line); font-size: 14px; font-weight: 500;
+  }
+  /* Mapbox logo and attribution sit in one row just above the sheet. */
+  .mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right { bottom: calc(var(--m-nav-h) + var(--m-sheet-h) + 2px) !important; }
+  .mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-group { display: none; }
+
+  /* Anything covering the lower map hides the floating controls it would otherwise overlap. */
+  .map-dashboard[data-panel="alerts"] .map-controls,
+  .map-dashboard:has(.nearby-sheet.expanded) :is(.map-controls, .mobile-report, .safety-tools) { display: none; }
+  .map-dashboard[data-journey] .nearby-sheet { display: none; }
+
+  /* ── Route guidance: a collapsible bottom sheet above the navigation bar ──────────── */
+  .nav-hud { top: auto; left: 0; right: 0; bottom: var(--m-nav-h); z-index: 26; }
+  .nav-hud-card {
+    width: 100%; min-width: 0; max-width: none; border-width: 1px 0 0; border-radius: 16px 16px 0 0;
+    background: var(--m-surface); box-shadow: 0 -8px 24px rgb(0 0 0 / .22);
+  }
+  .nav-hud-step { padding: 12px 8px 8px var(--m-gutter); gap: 12px; }
+  .nav-hud-step > div:first-child { width: 44px; height: 44px; }
+  .nav-hud-step p:first-child { font-size: 20px; }
+  .nav-hud-step p + p { font-size: 14px; color: var(--m-muted); }
+  .nav-hud-toggle {
+    display: grid; place-items: center; flex: none; width: var(--m-control); height: var(--m-control);
+    border-radius: var(--m-radius-sm); color: var(--m-muted);
+  }
+  .nav-hud-card:not([data-expanded]) :is(.nav-hud-next, .nav-hud-progress) { display: none; }
+  .nav-hud-next { margin: 0 var(--m-gutter) 8px; padding: 8px 10px; }
+  .nav-hud-next span { font-size: var(--m-text-small) !important; }
+  .nav-hud-stats { padding: 8px 8px 10px var(--m-gutter); gap: 8px; }
+  .nav-hud-stats p:first-child { font-size: var(--m-text-body); }
+  .nav-hud-stats p + p { font-size: 11px !important; color: var(--m-muted); }
+  .nav-hud-stop { width: var(--m-control); height: var(--m-control); border-radius: var(--m-radius-sm); }
+  .nav-hud-progress { padding: 0 var(--m-gutter) 12px; }
+
+  /* ── Workspace panels (drawer) ─────────────────────────────────────────────────────── */
+  .app-drawer, .app-drawer-wide {
+    top: calc(var(--m-header-bottom) + 8px); left: 0; right: 0; bottom: var(--m-nav-h); width: 100%;
+    border-width: 1px 0 0; border-radius: 16px 16px 0 0;
+  }
+  .app-drawer[data-picking] { top: auto; }
+  .drawer-toolbar {
+    min-height: 48px; padding: 0 4px 0 6px; gap: 4px;
+    background: var(--m-surface); border-bottom: 1px solid var(--m-line);
+  }
+  .drawer-toolbar nav { gap: 0; scrollbar-width: none; }
+  .drawer-toolbar nav::-webkit-scrollbar { display: none; }
+  /* Section tabs: even spacing with an underline for the active section. "Map" is the close
+     button and the bottom bar's Map tab, so it is not repeated here. */
+  .drawer-toolbar nav button {
+    flex: 1 1 auto; min-height: 48px; padding: 0 4px; border-radius: 0; background: none;
+    color: var(--m-muted); font-size: 14px; font-weight: 500;
+  }
+  .drawer-toolbar nav button:hover { background: none; }
+  .drawer-toolbar nav button[aria-current] { color: rgb(var(--fg)); font-weight: 600; background: none; box-shadow: inset 0 -2px 0 rgb(var(--primary)); }
+  .drawer-toolbar nav button:focus-visible { outline-offset: -3px; }
+  .drawer-toolbar nav [data-section="map"] { display: none; }
+  .drawer-toolbar [data-drawer-close] {
+    width: var(--m-control); min-width: var(--m-control); height: var(--m-control); min-height: var(--m-control);
+    padding: 0; border-radius: var(--m-radius-sm); color: var(--m-muted);
+  }
+  .app-drawer-content { overscroll-behavior: contain; }
+  .app-drawer-content .micro-label { font-size: var(--m-text-caption); text-transform: none; letter-spacing: normal; }
+
+  /* ── Offline & safety section ──────────────────────────────────────────────────────── */
+  .app-drawer-content > .safety-dialog { padding: 16px var(--m-gutter) 24px; font-size: var(--m-text-body); }
+  .app-drawer-content .safety-dialog h2 { margin: 0 0 14px; font-size: var(--m-text-title); font-weight: 650; }
+  .app-drawer-content .safety-dialog nav {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 0 0 18px; padding: 3px;
+    overflow: visible; background: var(--m-card); border-radius: var(--m-radius-sm);
+  }
+  .app-drawer-content .safety-dialog nav button {
+    min-height: 40px; margin: 0; padding: 4px 6px; border-radius: 8px; background: transparent;
+    color: var(--m-muted); font-size: var(--m-text-small); font-weight: 500; line-height: 1.2; text-align: center;
+  }
+  .app-drawer-content .safety-dialog nav button[aria-pressed="true"] {
+    background: var(--m-raised); color: rgb(var(--fg)); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .25);
+  }
+  .app-drawer-content .safety-dialog nav button:focus-visible { outline-offset: -2px; }
+  .app-drawer-content .safety-dialog p { margin: 0 0 14px; color: var(--m-muted); font-size: 14px; line-height: 1.5; }
+  .app-drawer-content .safety-dialog p[role="status"] {
+    padding: 10px 12px; color: rgb(var(--fg)); background: rgb(var(--primary) / .12);
+    border: 1px solid rgb(var(--primary) / .3); border-radius: var(--m-radius-sm);
+  }
+  .app-drawer-content .safety-dialog .safety-caption { font-size: var(--m-text-caption); }
+  .app-drawer-content .safety-dialog label {
+    display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px;
+    font-size: var(--m-text-small); font-weight: 500; color: rgb(var(--fg) / .88);
+  }
+  .app-drawer-content .safety-dialog .safety-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .app-drawer-content .safety-dialog .safety-field-row label { min-width: 0; }
+  .app-drawer-content .safety-dialog :is(input:not([type="checkbox"]), select) {
+    height: var(--m-control); min-height: var(--m-control); padding: 0 12px; border-radius: var(--m-radius-sm);
+    background: var(--m-card); border: 1px solid var(--m-line-strong); color: rgb(var(--fg));
+  }
+  .app-drawer-content .safety-dialog select[multiple] { height: auto; padding: 6px; }
+  .app-drawer-content .safety-dialog :is(input, select):focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 0; }
+  .app-drawer-content .safety-dialog label:has(input[type="checkbox"]) {
+    flex-direction: row; align-items: center; gap: 12px; min-height: 52px; padding: 10px 12px;
+    background: var(--m-card); border: 1px solid var(--m-line); border-radius: var(--m-radius-sm);
+    font-size: var(--m-text-body); color: rgb(var(--fg));
+  }
+  .app-drawer-content .safety-dialog input[type="checkbox"] { width: 22px; height: 22px; min-height: 22px; flex: 0 0 22px; accent-color: rgb(var(--primary)); }
+  /* Actions: full-width, one consistent height; the main action of a group is primary. */
+  .app-drawer-content .safety-dialog > :is(button, a),
+  .app-drawer-content .safety-dialog .safety-card > button,
+  .app-drawer-content .safety-dialog article > button {
+    width: 100%; min-height: var(--m-control); margin: 0 0 12px; padding: 0 16px; border-radius: var(--m-radius-sm);
+    background: var(--m-raised); border: 1px solid var(--m-line); color: rgb(var(--fg));
+    font-size: var(--m-text-body); font-weight: 600;
+  }
+  .app-drawer-content .safety-dialog .safety-primary { background: rgb(var(--primary)); border-color: transparent; color: #fff; }
+  .app-drawer-content .safety-dialog h3 {
+    margin: 24px 0 10px; padding-top: 18px; border-top: 1px solid var(--m-line);
+    font-size: var(--m-text-caption); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted);
+  }
+  .app-drawer-content .safety-dialog article {
+    margin: 0 0 12px; padding: 14px; background: var(--m-card); border: 1px solid var(--m-line); border-radius: var(--m-radius);
+  }
+  .app-drawer-content .safety-dialog article h3 {
+    margin: 0 0 4px; padding: 0; border: 0; font-size: var(--m-text-body); letter-spacing: normal; text-transform: none; color: rgb(var(--fg));
+  }
+  .app-drawer-content .safety-dialog article p { margin: 0 0 10px; font-size: var(--m-text-small); }
+  .app-drawer-content .safety-dialog article > button { margin: 0 0 8px; }
+  .app-drawer-content .safety-dialog details { margin-top: 4px; font-size: var(--m-text-small); }
+  .app-drawer-content .safety-dialog summary { min-height: var(--m-control); display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+
+  /* ── Emergency SOS: a bottom sheet with clear sections ────────────────────────────── */
+  .safety-dialog-backdrop {
+    align-items: flex-end; padding: calc(var(--m-safe-top) + 16px) 0 0; background: rgb(0 0 0 / .62);
+  }
+  .sos-dialog {
+    width: 100%; max-height: 100%; padding: 6px 20px calc(20px + var(--m-safe-bottom));
+    border-radius: 20px 20px 0 0; border-top: 1px solid var(--m-line); overscroll-behavior: contain;
+    font-size: var(--m-text-body);
+  }
+  .sos-dialog::before {
+    content: ''; display: block; width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: rgb(var(--fg) / .22);
+  }
+  .sos-dialog .safety-dialog-header { gap: 12px; margin-bottom: 4px; }
+  .sos-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .sos-dialog .sos-icon {
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px;
+    color: #f87171; background: rgb(220 38 38 / .16); border: 1px solid rgb(220 38 38 / .35);
+  }
+  .light .sos-dialog .sos-icon { color: #b91c1c; }
+  .sos-dialog h2 { margin: 0; font-size: 22px; font-weight: 700; }
+  .sos-dialog .safety-dialog-header button {
+    display: grid; place-items: center; flex: none; width: var(--m-control); height: var(--m-control); margin: 0 -8px 0 0; padding: 0;
+    border-radius: var(--m-radius-sm); background: transparent; color: var(--m-muted);
+  }
+  .sos-dialog .mobile-only { display: block; }
+  .sos-dialog p { margin: 0; }
+  .sos-dialog .sos-intro { margin: 10px 0 16px; color: var(--m-muted); font-size: 14px; line-height: 1.5; }
+  .sos-summary {
+    display: grid; gap: 10px; padding: 14px; margin-bottom: 14px;
+    background: var(--m-card); border: 1px solid var(--m-line); border-radius: var(--m-radius);
+  }
+  .sos-location { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; }
+  .sos-location > svg { flex: none; margin-top: 1px; color: var(--m-muted); }
+  .sos-location-text { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; min-width: 0; color: var(--m-muted); }
+  .sos-location-source { flex-basis: 100%; color: rgb(var(--fg)); font-weight: 600; }
+  .sos-sep { display: none; }
+  .sos-status {
+    display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 5px 10px;
+    border-radius: 999px; font-size: var(--m-text-small); font-weight: 600; background: rgb(var(--fg) / .08);
+  }
+  .sos-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+  .sos-status:is([data-state="sending"], [data-state="dispatching"])::before { background: #3b82f6; }
+  .sos-status:is([data-state="acknowledged"], [data-state="dispatched"], [data-state="delivery_confirmed"])::before { background: #10b981; }
+  .sos-status:is([data-state="failed"], [data-state="expired"], [data-state="not_configured"])::before { background: #ef4444; }
+  .sos-dialog .sos-warning {
+    margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.45; border-radius: var(--m-radius-sm);
+    background: rgb(245 158 11 / .12); border: 1px solid rgb(245 158 11 / .35);
+  }
+  .sos-summary .sos-warning { margin: 0; }
+  .sos-dialog > p:not([class]) { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--m-muted); }
+  .sos-dialog .sos-voice {
+    display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0 0 14px; padding: 10px 14px;
+    border: 1px solid var(--m-line-strong); border-radius: var(--m-radius); font-size: 14px; line-height: 1.4; cursor: pointer;
+  }
+  .sos-dialog .sos-voice input { width: 22px; height: 22px; min-height: 22px; flex: 0 0 22px; accent-color: var(--m-danger); }
+  .sos-dialog .emergency-confirm {
+    width: 100%; min-height: 54px; margin: 0 0 22px; border-radius: var(--m-radius);
+    background: var(--m-danger); color: #fff; font-size: 17px; font-weight: 700; letter-spacing: .01em;
+    box-shadow: 0 6px 18px rgb(220 38 38 / .28);
+  }
+  .sos-dialog .emergency-confirm:active { background: #991b1b; }
+  .sos-contacts { display: grid; gap: 8px; margin-bottom: 18px; }
+  .sos-contacts h3 { font-size: var(--m-text-caption); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--m-muted); }
+  .sos-contacts .sos-empty {
+    padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--m-muted);
+    background: var(--m-card); border: 1px dashed var(--m-line-strong); border-radius: var(--m-radius);
+  }
+  .sos-contacts a {
+    justify-content: flex-start; width: 100%; min-height: var(--m-cta); margin: 0; padding: 0 14px; gap: 10px;
+    border-radius: var(--m-radius); background: var(--m-card); border: 1px solid var(--m-line); font-size: var(--m-text-body); font-weight: 600;
+  }
+  .sos-dialog .sos-footnote {
+    padding-top: 14px; border-top: 1px solid var(--m-line); color: var(--m-muted); font-size: var(--m-text-caption); line-height: 1.5;
+  }
+
+  /* ── Routes ────────────────────────────────────────────────────────────────────────── */
+  .routes-header { padding: 14px var(--m-gutter); }
+  .routes-header h2 { font-size: 17px; }
+  .routes-header p { font-size: var(--m-text-small); }
+  .routes-form { padding: 14px var(--m-gutter) 16px; }
+  .routes-form > * + * { margin-top: 12px !important; }
+  .routes-form .input-glass { min-height: var(--m-cta); padding-left: 36px; border-radius: var(--m-radius); font-size: 16px; }
+  .route-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-top: 0; }
+  .route-modes button { min-height: 60px; gap: 4px; border-radius: var(--m-radius); font-size: var(--m-text-caption) !important; }
+  .route-modes button svg { width: 20px; height: 20px; margin: 0; }
+  .route-prefs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .route-prefs button { min-height: var(--m-control); padding: 0 8px; border-radius: var(--m-radius); font-size: var(--m-text-small); line-height: 1.2; text-align: center; }
+  .route-prefs button svg { flex: none; width: 16px; height: 16px; }
+  .routes-form .routes-submit, .routes-results .routes-start {
+    min-height: var(--m-cta); border-radius: var(--m-radius); font-size: var(--m-text-body); box-shadow: none;
+  }
+  /* One scroll area for the whole panel, so results are never squeezed under the form. */
+  .routes-results { flex: none; overflow: visible; padding: 16px var(--m-gutter) 24px; }
+  .routes-results > * + * { margin-top: 12px !important; }
+  .route-card { padding: 16px; border-radius: 14px; }
+  .route-card .text-sm { font-size: var(--m-text-body); }
+  .route-card [class*="text-[10px]"] { font-size: var(--m-text-caption); }
+}
+
+/* Short landscape phones: keep sheets from covering the map. */
+@media (max-width: 767px) and (max-height: 500px) and (orientation: landscape) {
+  .nearby-sheet.expanded { max-height: 45dvh; }
+}
+/* Smallest phones: every section tab still fits without scrolling. */
+@media (max-width: 359px) {
+  .drawer-toolbar nav button { font-size: 12.5px; }
+  .app-drawer-content .safety-dialog nav button { padding: 4px 2px; font-size: var(--m-text-caption); }
+}
+
+@media (max-width: 767px) {
+  /* ── Typing: the bottom bar steps aside while a text field has focus, as native apps do,
+     so the keyboard leaves the whole remaining height to the form. ─────────────────────── */
+  :root:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea):focus) { --m-nav-h: var(--m-safe-bottom); }
+  :root:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea):focus) .mobile-navigation { display: none; }
+
+  /* ── Panel details ─────────────────────────────────────────────────────────────────── */
+  /* Admin sections share the width evenly instead of running off the edge. */
+  .admin-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 8px var(--m-gutter); }
+  .admin-tabs button { flex-direction: column; justify-content: center; gap: 4px; min-height: 52px; padding: 4px; border-radius: var(--m-radius-sm); font-size: var(--m-text-caption); line-height: 1.2; text-align: center; }
+
+  .news-search > div { min-width: 0; padding-top: 0; padding-bottom: 0; border-radius: var(--m-radius-sm); }
+  .news-search input { min-width: 0; width: 100%; min-height: 42px; text-overflow: ellipsis; }
+  .news-search button { flex: none; }
+  .news-search button { min-width: 56px; border-radius: var(--m-radius-sm); font-size: var(--m-text-small); }
+  .news-chips { gap: 8px; scrollbar-width: none; }
+  .news-chips::-webkit-scrollbar { display: none; }
+  .news-chips button {
+    min-height: 40px !important; padding: 0 14px; border-radius: 20px; font-size: var(--m-text-small) !important;
+    border: 1px solid var(--m-line-strong);
+  }
+
+  /* Long incident titles wrap to two lines instead of being cut off. */
+  .incident-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--m-text-body); line-height: 1.35; }
+}
+
+@media (max-width: 767px) {
+  /* ── Offline & safety: cards, status chips and empty states ───────────────────────── */
+  .app-drawer-content .safety-dialog .safety-card {
+    margin: 0 0 18px; padding: 14px; background: var(--m-card); border: 1px solid var(--m-line); border-radius: var(--m-radius);
+  }
+  .app-drawer-content .safety-dialog .safety-card > :last-child { margin-bottom: 0; }
+  .app-drawer-content .safety-dialog .safety-card :is(input:not([type="checkbox"]), select) { background: var(--m-surface); }
+  .app-drawer-content .safety-dialog .pack-status,
+  .app-drawer-content .safety-dialog .report-status {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px; border-radius: 999px;
+    font-size: var(--m-text-caption); font-weight: 600; color: #34d399; background: rgb(16 185 129 / .14);
+  }
+  .app-drawer-content .safety-dialog .report-status { margin-top: 0; }
+  .app-drawer-content .safety-dialog :is(.pack-status, .report-status)::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .app-drawer-content .safety-dialog article[data-state="expired"] { border-color: rgb(245 158 11 / .4); }
+  .app-drawer-content .safety-dialog article[data-state="expired"] .pack-status { color: #fbbf24; background: rgb(245 158 11 / .14); }
+  .app-drawer-content .safety-dialog .report-status:is([data-status="saved_offline"], [data-status="pending"], [data-status="uploading"], [data-status="scheduled"], [data-status="active"]) { color: #60a5fa; background: rgb(59 130 246 / .14); }
+  .app-drawer-content .safety-dialog .report-status:is([data-status="failed"], [data-status="missed"]) { color: #fbbf24; background: rgb(245 158 11 / .14); }
+  .app-drawer-content .safety-dialog .report-status[data-status="requires_action"] { color: #f87171; background: rgb(239 68 68 / .14); }
+  .light .app-drawer-content .safety-dialog :is(.pack-status, .report-status) { filter: saturate(1.2) brightness(.75); }
+  .app-drawer-content .safety-dialog .safety-empty {
+    padding: 18px 14px; text-align: center; color: var(--m-muted); font-size: 14px;
+    border: 1px dashed var(--m-line-strong); border-radius: var(--m-radius);
+  }
+}

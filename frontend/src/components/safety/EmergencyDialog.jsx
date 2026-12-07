@@ -4,6 +4,7 @@ import useDialogFocus from '../../hooks/useDialogFocus';
 import { useEffect, useRef, useState } from 'react';
 import useAppStore from '../../store/useAppStore';
 import { usersApi } from '../../services/api';
+import { Siren, X, MapPin, Phone } from 'lucide-react';
 
 export default function EmergencyDialog({ open, onClose }) {
   const t = useTranslation();
@@ -45,26 +46,37 @@ export default function EmergencyDialog({ open, onClose }) {
     } finally { busy.current = false; }
   };
   return createPortal(<div className="safety-dialog-backdrop" onKeyDown={e => { if (e.key === 'Escape' && !busy.current) onClose(); }}>
-    <section id="emergency-dialog" className="safety-dialog" role="dialog" aria-modal="true" aria-labelledby="emergency-title">
-      <div className="safety-dialog-header"><h2 id="emergency-title">{t('Emergency SOS')}</h2><button autoFocus onClick={onClose} disabled={status === 'sending'} aria-label={t("Close emergency panel")}>{t("Close")}</button></div>
-      <p>{t('Confirm to request messages to your trusted contacts. GeoGuard does not contact emergency services.')}</p>
-      <p>{userLocation ? `${t(userLocation.source === 'manual' ? 'Manually chosen' : 'Browser')} ${t('location')} · ${userLocation.accuracy == null ? t('Accuracy unknown') : `±${Math.round(userLocation.accuracy)} m`} · ${new Date(userLocation.timestamp).toLocaleString()}` : t('No location available.')}</p>
-      {userLocation && Date.now() - userLocation.timestamp > 120000 && <p role="alert">{t('Last known location is stale. Confirm only if this is still useful to your contacts.')}</p>}
-      <p role="status">{status === 'confirming' ? t('Awaiting your confirmation') : `${t('Request status:')} ${t(status.replaceAll('_', ' '))}`}</p>
-      {detail && <p role="alert">{t(detail)}</p>}
-      {status === 'not_configured' && <p role="alert">{t("No notification channel is configured or no consented contacts were provided. Call a trusted contact directly.")}</p>}
+    <section id="emergency-dialog" className="safety-dialog sos-dialog" role="dialog" aria-modal="true" aria-labelledby="emergency-title">
+      <div className="safety-dialog-header">
+        <div className="sos-title"><span className="sos-icon mobile-only" aria-hidden="true"><Siren size={20} /></span><h2 id="emergency-title">{t('Emergency SOS')}</h2></div>
+        <button autoFocus onClick={onClose} disabled={status === 'sending'} aria-label={t("Close emergency panel")}><span className="desktop-only">{t("Close")}</span><X className="mobile-only" size={20} aria-hidden="true" /></button>
+      </div>
+      <p className="sos-intro">{t('Confirm to request messages to your trusted contacts. GeoGuard does not contact emergency services.')}</p>
+      <div className="sos-summary">
+        <p className="sos-location"><MapPin className="mobile-only" size={18} aria-hidden="true" />{userLocation ? <span className="sos-location-text">
+          <span className="sos-location-source">{`${t(userLocation.source === 'manual' ? 'Manually chosen' : 'Browser')} ${t('location')}`}</span>
+          <span className="sos-sep"> · </span><span>{userLocation.accuracy == null ? t('Accuracy unknown') : `±${Math.round(userLocation.accuracy)} m`}</span>
+          <span className="sos-sep"> · </span><span>{new Date(userLocation.timestamp).toLocaleString()}</span>
+        </span> : t('No location available.')}</p>
+        {userLocation && Date.now() - userLocation.timestamp > 120000 && <p role="alert" className="sos-warning">{t('Last known location is stale. Confirm only if this is still useful to your contacts.')}</p>}
+        <p role="status" className="sos-status" data-state={status}>{status === 'confirming' ? t('Awaiting your confirmation') : `${t('Request status:')} ${t(status.replaceAll('_', ' '))}`}</p>
+      </div>
+      {detail && <p role="alert" className="sos-warning">{t(detail)}</p>}
+      {status === 'not_configured' && <p role="alert" className="sos-warning">{t("No notification channel is configured or no consented contacts were provided. Call a trusted contact directly.")}</p>}
       {status === 'dispatched' && <p>{t("Provider accepted the messages. Recipient delivery has not been confirmed.")}</p>}
       {status === 'dispatching' && <p>{t("Dispatch is in progress. Delivery has not been confirmed; call directly if help is urgent.")}</p>}
-      {status === 'confirming' && <label><input type="checkbox" checked={voiceConsent} onChange={event => setVoiceConsent(event.target.checked)} />{t("Also request a voice call to my first trusted contact, if configured.")}</label>}
+      {status === 'confirming' && <label className="sos-voice"><input type="checkbox" checked={voiceConsent} onChange={event => setVoiceConsent(event.target.checked)} />{t("Also request a voice call to my first trusted contact, if configured.")}</label>}
       {voiceState && <p>{t("Voice request:")} {t(voiceState.replaceAll('_', ' '))}{t(". Provider acceptance does not confirm that the contact answered.")}</p>}
       {['confirming', 'failed'].includes(status) && <button className="emergency-confirm" onClick={send}>{t('Confirm emergency request')}</button>}
-      <h3>{t('Trusted contacts')}</h3>
-      {!emergencyContacts.length && <p>{t("No trusted contacts saved. Add contacts in your profile. Use your phone dialer to call local emergency services if needed.")}</p>}
-      {emergencyContacts.map((contact, index) => {
-        const phone = typeof contact === 'string' ? contact : contact.phone;
-        return /^\+?[\d ()-]{5,25}$/.test(phone || '') ? <a key={index} href={`tel:${phone.replace(/[^+\d]/g, '')}`}>{t("Call")} {contact.name || phone}</a> : null;
-      })}
-      <p>{t('Requests are never silently queued for later. Closing this panel does not cancel messages already accepted by the provider.')}</p>
+      <div className="sos-contacts">
+        <h3>{t('Trusted contacts')}</h3>
+        {!emergencyContacts.length && <p className="sos-empty">{t("No trusted contacts saved. Add contacts in your profile. Use your phone dialer to call local emergency services if needed.")}</p>}
+        {emergencyContacts.map((contact, index) => {
+          const phone = typeof contact === 'string' ? contact : contact.phone;
+          return /^\+?[\d ()-]{5,25}$/.test(phone || '') ? <a key={index} href={`tel:${phone.replace(/[^+\d]/g, '')}`}><Phone className="mobile-only" size={18} aria-hidden="true" />{t("Call")} {contact.name || phone}</a> : null;
+        })}
+      </div>
+      <p className="sos-footnote">{t('Requests are never silently queued for later. Closing this panel does not cancel messages already accepted by the provider.')}</p>
     </section>
   </div>, document.body);
 }

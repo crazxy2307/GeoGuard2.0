@@ -23,7 +23,7 @@ const colors = {
 function ToastItem({ notification, onHide }) {
   const t = useTranslation();
   const detail = notification.safety;
-  const message = detail ? `${detail.title} · ${t('about')} ${detail.distance} ${t('m')} · ${t(detail.verified ? 'Verified' : 'Unverified')} ${t('report')}. ${t('Stored information may be outdated.')}` : notification.message;
+  const message = detail ? `${detail.title} · ${t('about')} ${detail.distance} ${t('m')} · ${t(detail.verified ? 'Verified' : detail.underReview ? 'Unverified, under review,' : 'Unverified')} ${t('report')}. ${t('Stored information may be outdated.')}` : notification.message;
   const Icon = icons[notification.type] || Info;
 
   useEffect(() => {

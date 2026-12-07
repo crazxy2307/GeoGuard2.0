@@ -5,11 +5,13 @@ const { emitIncident } = require('../sockets/incidentEvents');
 
 const getIncidents = async (req, res) => {
   try {
-    const { page = 1, limit = 20, category, severity, active } = req.query;
+    const { page = 1, limit = 20, category, severity, active, review } = req.query;
     const filter = {};
     if (category) filter.category = category;
     if (severity) filter.severity = { $gte: parseInt(severity) };
     if (active !== undefined) filter.isActive = active === 'true';
+    // Moderation queue: reports an automated check flagged and no moderator has verified yet.
+    if (review === 'true') { filter['metadata.needsReview'] = true; filter.isVerified = { $ne: true }; }
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [incidents, total] = await Promise.all([
@@ -35,7 +37,7 @@ const verifyIncident = async (req, res) => {
   try {
     const incident = await Incident.findByIdAndUpdate(
       req.params.id,
-      { isVerified: true },
+      { isVerified: true, 'metadata.needsReview': false, 'metadata.reviewedAt': new Date(), 'metadata.reviewedBy': req.user._id },
       { new: true }
     );
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
@@ -64,7 +66,7 @@ const getUsers = async (req, res) => {
     const { page = 1, limit = 20, role, search } = req.query;
     const filter = {};
     if (role) filter.role = role;
-    if (search) filter.$or = [{ name: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }];
+    if (search) { const pattern = require('../domain/safety').literalPattern(search); filter.$or = [{ name: pattern }, { email: pattern }]; }
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [users, total] = await Promise.all([

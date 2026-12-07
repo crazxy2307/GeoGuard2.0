@@ -19,6 +19,9 @@ const authLimiter = rateLimit({
 const incidentLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
+  // Reports are authenticated, so limit each account rather than each IP: many people share one
+  // carrier-NAT address, and an account cannot escape its limit by changing networks.
+  keyGenerator: req => (req.user?._id ? `user:${req.user._id}` : `ip:${req.ip}`),
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many incident reports. Slow down.' },

@@ -58,3 +58,26 @@ test('push and foreground warnings share cooldown; wrong account and failed disp
   await assert.rejects(displayPush({owner,id:'display-error'},async()=>{throw new Error('Permission denied');}));
   assert.ok(await claimAlert(owner,'display-error','foreground'));
 });
+test('danger-zone warnings fire on entry, stay quiet inside and re-arm only after a clear exit', async () => {
+  const { markZoneExited } = await import('../src/services/offline/alertReceipts.js');
+  const { geofence, geofenceExited } = await import('../src/domain/safety.js');
+  const owner = 'zone-test', start = Date.now();
+  const incident = { id: 'zone-1', lat: 25.43, lng: 81.77, severity: 4, isActive: true, activeUntil: new Date(start + 3600000).toISOString() };
+  const at = (metres, time) => ({ lat: 25.43 + metres / 111320, lng: 81.77, accuracy: 10, timestamp: time });
+  // Approaching from 2 km: no warning yet; entering at 300 m: warned once.
+  assert.equal(geofence(incident, at(2000, start), start), null);
+  assert.ok(geofence(incident, at(300, start), start));
+  assert.ok(await claimAlert(owner, 'zone-1', 'foreground', start, { zone: true }));
+  // Staying inside well past the cooldown: no repeated warning.
+  assert.equal(await claimAlert(owner, 'zone-1', 'foreground', start + 20 * 60000, { zone: true }), null);
+  // Jitter just past the boundary is not an exit; a clear move away is.
+  assert.equal(geofenceExited(incident, at(830, start + 21 * 60000), start + 21 * 60000), false);
+  assert.equal(geofenceExited(incident, at(1200, start + 21 * 60000), start + 21 * 60000), true);
+  await markZoneExited(owner, 'zone-1');
+  // Re-entering after the exit warns again.
+  assert.ok(await claimAlert(owner, 'zone-1', 'foreground', start + 25 * 60000, { zone: true }));
+  // An expired incident counts as exited and never warns.
+  const expired = { ...incident, activeUntil: new Date(start - 1000).toISOString() };
+  assert.equal(geofence(expired, at(100, start), start), null);
+  assert.equal(geofenceExited(expired, at(100, start), start), true);
+});

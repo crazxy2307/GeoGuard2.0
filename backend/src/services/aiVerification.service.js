@@ -43,8 +43,17 @@ const verifyIncident = async ({ category, title = '', description = '', severity
   return { confidence_score: null, ai_tags: tags, risk_score: severity / 5,
     risk_level: severity >= 4 ? 'high' : severity >= 3 ? 'medium' : 'low',
     is_sensitive: severity >= 5 || SENSITIVE_KEYWORDS.some(word => description.toLowerCase().includes(word)),
-    is_fake: false, needs_review: imageAssessment?.is_fake === true,
-    image_verification: imageAssessment && { source: imageAssessment.source, needsReview: imageAssessment.is_fake === true, reason: imageAssessment.source === 'fallback' ? 'Image assessment unavailable.' : imageAssessment.reason, assessmentOnly: true },
+    is_fake: false,
+    // Media that could not be examined is reviewed, never silently treated as consistent.
+    needs_review: Boolean(mediaUrls.length || mediaMeta.length) && (!imageAssessment || imageAssessment.needs_review === true || imageAssessment.is_fake === true),
+    image_verification: (mediaUrls.length || mediaMeta.length) ? {
+      source: imageAssessment?.source || 'unavailable',
+      needsReview: !imageAssessment || imageAssessment.needs_review === true || imageAssessment.is_fake === true,
+      mismatch: imageAssessment?.is_fake === true,
+      reason: imageAssessment ? imageAssessment.reason : 'Image assessment unavailable; queued for review.',
+      visualScore: imageAssessment?.visual_score ?? null, locationMatch: imageAssessment?.location_match ?? null,
+      assessmentOnly: true,
+    } : null,
     assessment_source: 'severity heuristic', verified_at: null };
 };
 

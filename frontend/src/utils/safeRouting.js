@@ -190,7 +190,9 @@ export function scoreRouteSafety(route, incidents = [], profile = 'driving') {
           );
 
     const baseWeight = SEVERITY_WEIGHTS[severity] || 18;
-    const verifiedMult = inc.isVerified || inc.is_verified ? 1.2 : 1.0;
+    // Verified reports weigh more. Reports an automated check flagged for review still count (an
+    // unreviewed hazard can be real) but at half the weight of an ordinary unverified report.
+    const verifiedMult = inc.isVerified || inc.is_verified ? 1.2 : inc.needsReview ? 0.5 : 1.0;
     const confirmBonus = Math.min(1.25, 1 + (inc.confirmCount || 0) * 0.05);
     const recencyMult = getRecencyFactor(inc.createdAt || inc.created_at);
 

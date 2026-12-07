@@ -4,7 +4,11 @@ const rateLimit = require('express-rate-limit');
 const { authenticateReport } = require('../middleware/reportSync');
 const { Upload, Chunk, Quota } = require('../models/mediaUpload');
 const { uuid } = require('../domain/safety');
-const { matchesMime } = require('../domain/media');
+const { matchesMime, imageDimensions, acceptableImage } = require('../domain/media');
+const { extractExifMetadata } = require('../utils/exif');
+const { parseCapture } = require('../domain/evidence');
+// EXIF dates have no time zone, so only a gap well beyond any zone offset marks an older photo.
+const EXIF_EARLIER_LIMIT_MS = 15 * 3600000;
 const cloud = require('../services/cloudinary.service');
 const PART_SIZE = 256 * 1024, MAX_BYTES = 10 * 1024 * 1024;
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
@@ -17,6 +21,8 @@ function createUploadRouter(provider = cloud) {
   router.post('/', async (req, res, next) => {
     try {
       const { reportId, fileId, name, mime, bytes, sha256 } = req.body;
+      const capture = req.body.capture === undefined ? null : parseCapture(req.body.capture);
+      if (req.body.capture !== undefined && (!capture || !mime?.startsWith('image/'))) return res.status(400).json({ error: 'Invalid camera capture details.' });
       if (!uuid(reportId) || !uuid(fileId) || typeof name !== 'string' || name.length > 160 || !supported.test(mime) || !Number.isInteger(bytes) || bytes < 1 || bytes > MAX_BYTES || !/^[a-f0-9]{64}$/.test(sha256 || '')) return res.status(400).json({ error: 'Invalid attachment metadata.' });
       let row = await Upload.findOne({ userId: req.user._id, reportId, fileId });
       if (row) {
@@ -35,7 +41,7 @@ function createUploadRouter(provider = cloud) {
       const reportReserved = await Quota.findOneAndUpdate({ _id: reportQuota, used: { $lte: 25 * 1024 * 1024 - bytes }, files: { $lt: 5 } }, { $inc: { used: bytes, files: 1 } });
       if (!reportReserved) { await Quota.updateOne({ _id: quotaId }, { $inc: { used: -bytes } }); return res.status(422).json({ error: 'Report attachment allowance reached.' }); }
       try {
-        row = await Upload.create({ userId: req.user._id, reportId, fileId, name, mime, bytes, sha256, parts: Math.ceil(bytes / PART_SIZE), publicId: `geoguard/resumable/${hash(`${req.user._id}:${reportId}:${fileId}`)}`, expiresAt: new Date(Date.now() + 86400000) });
+        row = await Upload.create({ userId: req.user._id, reportId, fileId, name, mime, bytes, sha256, ...(capture && { capture }), parts: Math.ceil(bytes / PART_SIZE), publicId: `geoguard/resumable/${hash(`${req.user._id}:${reportId}:${fileId}`)}`, expiresAt: new Date(Date.now() + 86400000) });
       } catch (error) {
         await Quota.updateOne({ _id: quotaId }, { $inc: { used: -bytes } });
         await Quota.updateOne({ _id: reportQuota }, { $inc: { used: -bytes, files: -1 } });
@@ -81,7 +87,7 @@ function createUploadRouter(provider = cloud) {
       if (!provider.isConfigured()) return res.status(503).json({ error: 'Media provider is unavailable. Uploaded chunks and local files are retained.' });
       const claimed = await Upload.findOneAndUpdate({ _id: row._id, $or: [{ status: 'pending' }, { status: 'uploading', leaseUntil: { $lte: new Date() } }] }, { status: 'uploading', leaseUntil: new Date(Date.now() + 120000), expiresAt: new Date(Date.now() + 30 * 86400000) }, { returnDocument: 'before' });
       if (!claimed) return res.status(425).json({ error: 'Attachment is being finalized. Retry shortly.' });
-      let result;
+      let result, serverExif = null;
       try {
         // A deterministic provider ID allows recovery after a lost completion response or process crash.
         if (claimed.status === 'uploading') result = await provider.findMedia(row.publicId, row.mime);
@@ -90,10 +96,18 @@ function createUploadRouter(provider = cloud) {
           if (parts.length !== row.parts) { await Upload.updateOne({ _id: row._id }, { status: 'pending', leaseUntil: null }); return res.status(409).json({ error: 'Attachment chunks are incomplete.' }); }
           const buffer = Buffer.concat(parts.map(part => Buffer.isBuffer(part.data) ? part.data : Buffer.from(part.data.buffer)));
           if (buffer.length !== row.bytes || hash(buffer) !== row.sha256 || !matchesMime(buffer, row.mime)) { await Upload.updateOne({ _id: row._id }, { status: 'pending', leaseUntil: null }); return res.status(422).json({ error: 'Attachment content failed validation.' }); }
+          // Corrupt, tiny or absurdly large images are rejected before they reach storage.
+          if (row.mime.startsWith('image/') && !acceptableImage(imageDimensions(buffer, row.mime))) { await Upload.updateOne({ _id: row._id }, { status: 'pending', leaseUntil: null }); return res.status(422).json({ error: 'Image is unreadable or its dimensions are outside 64–16384 pixels.' }); }
+          if (row.mime.startsWith('image/')) serverExif = extractExifMetadata(buffer);
+          // A "camera capture" whose own EXIF says it was taken much earlier is a recycled photo.
+          const exifTime = serverExif?.timestamp ? Date.parse(serverExif.timestamp) : NaN;
+          if (row.capture && Number.isFinite(exifTime) && exifTime < new Date(row.capture.capturedAt).getTime() - EXIF_EARLIER_LIMIT_MS) { await Upload.updateOne({ _id: row._id }, { status: 'pending', leaseUntil: null }); return res.status(422).json({ error: 'This photo was taken earlier. Take a new photo with the in-app camera.' }); }
           try { result = await provider.uploadMedia(buffer, { folder: '', public_id: row.publicId, overwrite: false, resource_type: /^(video|audio)\//.test(row.mime) ? 'video' : 'image', timeout: 15000 }); }
           catch (error) { result = await provider.findMedia(row.publicId, row.mime).catch(() => null); if (!result) throw error; }
         }
-        const receipt = { url: result.secure_url, publicId: result.public_id, bytes: result.bytes, type: row.mime.startsWith('audio/') ? 'audio' : row.mime.startsWith('video/') ? 'video' : 'image', isSensitive: true, moderationStatus: 'unreviewed' };
+        const receipt = { url: result.secure_url, publicId: result.public_id, bytes: result.bytes, type: row.mime.startsWith('audio/') ? 'audio' : row.mime.startsWith('video/') ? 'video' : 'image', isSensitive: true, moderationStatus: 'unreviewed',
+          // EXIF read here from the original bytes is the only EXIF image verification trusts.
+          ...(serverExif?.hasExif && { exif: { lat: serverExif.lat ?? null, lng: serverExif.lng ?? null, timestamp: serverExif.timestamp ?? null }, exifSource: 'server' }) };
         await Upload.updateOne({ _id: row._id }, { status: 'uploaded', receipt, leaseUntil: null });
         await Chunk.deleteMany({ uploadId: row._id });
         return res.json({ receipt });

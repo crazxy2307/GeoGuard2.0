@@ -1,11 +1,86 @@
 {
-  "id": "/", "name": "GeoGuard — Safety Intelligence", "short_name": "GeoGuard",
+  "id": "/",
+  "name": "GeoGuard — Safety Intelligence",
+  "short_name": "GeoGuard",
   "description": "Nearby safety reports, journeys and saved regional safety information.",
-  "start_url": "/?view=map", "scope": "/", "display": "standalone", "lang": "en",
-  "background_color": "#0b0f1a", "theme_color": "#0b0f1a",
+  "start_url": "/?view=map",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "en",
+  "background_color": "#0b0f1a",
+  "theme_color": "#0b0f1a",
   "icons": [
-    {"src":"/icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"/icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
-    {"src":"/icons/maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "categories": [
+    "navigation",
+    "lifestyle",
+    "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "Report incident",
+      "short_name": "Report",
+      "url": "/?view=map&panel=report",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Plan a route",
+      "short_name": "Routes",
+      "url": "/?view=map&panel=routes",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Offline & safety",
+      "short_name": "Safety",
+      "url": "/?view=map&panel=safety",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

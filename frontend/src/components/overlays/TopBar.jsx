@@ -101,17 +101,21 @@ export default function TopBar({ onMenuOpen }) {
       <div className="flex items-center gap-3">
         {/* Logo */}
         <div
-          className="flex items-center gap-2.5 glass-panel rounded-2xl px-4 py-2.5 shadow-card flex-shrink-0 cursor-pointer hover:border-primary/50 transition-colors"
+          className="topbar-brand flex items-center gap-2.5 glass-panel rounded-2xl px-4 py-2.5 shadow-card flex-shrink-0 cursor-pointer hover:border-primary/50 transition-colors"
           onClick={() => setView('landing')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setView('landing'); } }}
+          role="button"
+          tabIndex={0}
+          aria-label="GeoGuard — return to home"
           title="Return to Home"
         >
-          <div className="relative">
+          <div className="topbar-brand-mark relative">
             <div className="w-8 h-8 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
               <Shield className="w-4 h-4 text-primary" />
             </div>
             <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
           </div>
-          <div className="hidden sm:block">
+          <div className="topbar-brand-text hidden sm:block">
             <div className="flex items-center gap-2">
               <h1 className="text-foreground font-bold text-lg tracking-tight">GeoGuard</h1>
               {/* Live mode indicator */}
@@ -144,19 +148,21 @@ export default function TopBar({ onMenuOpen }) {
         </div>
 
         {/* Search */}
-        <div className="flex-1 relative">
-          <div className="glass-panel rounded-2xl shadow-card overflow-hidden">
-            <div className="flex items-center px-4 py-2.5 gap-3">
+        <div className="topbar-search flex-1 relative">
+          <div className="glass-panel rounded-2xl shadow-card overflow-hidden focus-within:ring-2 focus-within:ring-blue-400">
+            <div className="flex items-center px-4 gap-3">
               <Search className="w-4 h-4 text-foreground/65 flex-shrink-0" />
               <input
-                type="text"
+                type="search"
+                enterKeyHint="search"
+                aria-label="Search locations and incidents"
                 placeholder="Search locations, incidents..."
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
                 onKeyDown={handleKeyDown}
                 onFocus={() => { useAppStore.getState().closePanels(); setShowDropdown(true); }}
                 onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
-                className="flex-1 bg-transparent text-sm placeholder-foreground/65 outline-none"
+                className="flex-1 min-w-0 min-h-[44px] py-2.5 bg-transparent text-sm placeholder-foreground/65 outline-none"
                 style={{ color: 'rgb(var(--fg))', caretColor: '#3B82F6' }}
               />
               {liveMode && socketConnected && <span className="desktop-secondary"><LiveBadge /></span>}
@@ -199,7 +205,7 @@ export default function TopBar({ onMenuOpen }) {
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2">
+        <div className="topbar-actions flex items-center gap-2">
           {/* News */}
           <motion.button
             whileHover={{ scale: 1.05 }}

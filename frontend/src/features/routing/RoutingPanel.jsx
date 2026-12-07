@@ -579,7 +579,7 @@ export default function RoutingPanel({ mapRef }) {
 
   return (
     <AppDrawer open={routingPanelOpen} onClose={close} label="routes">
-            <div className="p-5 border-b border-border/8">
+            <div className="routes-header p-5 border-b border-border/8">
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
@@ -594,7 +594,7 @@ export default function RoutingPanel({ mapRef }) {
               </div>
             </div>
 
-            <div className="p-4 space-y-3 border-b border-border/8">
+            <div className="routes-form p-4 space-y-3 border-b border-border/8">
               <LocationInput
                 value={origin}
                 onChange={(v) => { setOrigin(v); setOriginCoordsState(null); }}
@@ -616,7 +616,7 @@ export default function RoutingPanel({ mapRef }) {
               {error && <p className="text-red-400 text-xs">{error}</p>}
 
               {/* Transport Mode toggle */}
-              <div className="flex gap-1.5 pt-1">
+              <div className="route-modes flex gap-1.5 pt-1">
                 {[
                   { id: 'driving', icon: Car, label: 'Car' },
                   { id: 'cycling', icon: Bike, label: 'Bike' },
@@ -639,7 +639,7 @@ export default function RoutingPanel({ mapRef }) {
               </div>
 
               {/* Route preference toggle */}
-              <div className="flex gap-2">
+              <div className="route-prefs flex gap-2">
                 {[
                   { id: 'safe', icon: Shield, label: 'Lower estimated risk', color: 'emerald' },
                   { id: 'fast', icon: Zap, label: 'Fastest', color: 'amber' },
@@ -660,13 +660,13 @@ export default function RoutingPanel({ mapRef }) {
                 ))}
               </div>
 
-              <Button onClick={handleGetRoutes} loading={loading} className="w-full" size="sm">
+              <Button onClick={handleGetRoutes} loading={loading} className="routes-submit w-full" size="sm">
                 <Navigation className="w-4 h-4" /> Get Routes
               </Button>
             </div>
 
             {/* Route Results */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
+            <div className="routes-results flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
               {routes ? (
                 <>
                   <p className="text-foreground/40 text-xs font-semibold uppercase tracking-wider">Route Options</p>
@@ -711,7 +711,7 @@ export default function RoutingPanel({ mapRef }) {
                         whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.99 }}
                         onClick={() => handleSelectRouteChoice(route.key)}
-                        className={`w-full text-left p-4 rounded-2xl border transition-all duration-200
+                        className={`route-card w-full text-left p-4 rounded-2xl border transition-all duration-200
                           ${isActive
                             ? 'bg-foreground/8 border-border/20 shadow-card'
                             : 'bg-foreground/3 border-border/8 hover:bg-foreground/6'
@@ -766,7 +766,7 @@ export default function RoutingPanel({ mapRef }) {
                     );
                   })}
 
-                  <Button onClick={startJourney} className="w-full mt-2" size="sm">
+                  <Button onClick={startJourney} className="routes-start w-full mt-2" size="sm">
                     <Navigation className="w-4 h-4" /> Start Journey
                   </Button>
 

@@ -53,10 +53,11 @@ function IncidentRow({ incident, onVerify, onToggle, onDelete, verifyLoading, to
           <span className="text-foreground/65 text-[10px]">{timeAgo(incident.createdAt)}</span>
           {incident.city && <span className="text-foreground/65 text-[10px]">{incident.city}</span>}
           {incident.isVerified && <span className="text-emerald-400 text-[10px] font-semibold">✓ Verified</span>}
+          {!incident.isVerified && incident.metadata?.needsReview && <span className="text-amber-400 text-[10px] font-semibold" title={(incident.metadata.reviewReasons || []).join(', ').replaceAll('_', ' ')}>Needs review{incident.metadata.reviewReasons?.length ? `: ${incident.metadata.reviewReasons.join(', ').replaceAll('_', ' ')}` : ''}</span>}
           {!incident.isActive && <span className="text-red-400 text-[10px] font-semibold">Hidden</span>}
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-1.5 flex-shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100">
         {!incident.isVerified && (
           <motion.button
             whileTap={{ scale: 0.9 }}
@@ -139,7 +140,7 @@ function UserRow({ user, onToggle, onRoleChange, onTrustChange, toggleLoading })
             </div>
           ) : (
             <span className="text-emerald-400 text-[10px] flex items-center gap-1 cursor-pointer hover:underline" onClick={() => setEditingTrust(true)} title="Edit Trust Score">
-              {user.trustScore} trust <Edit3 className="w-2.5 h-2.5 inline opacity-0 group-hover:opacity-100 transition-opacity" />
+              {user.trustScore} trust <Edit3 className="w-2.5 h-2.5 inline transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100" />
             </span>
           )}
         </div>
@@ -237,6 +238,7 @@ export default function AdminPanel({ open, onClose }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [search, setSearch] = useState('');
   const [incidentPage, setIncidentPage] = useState(1);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const [sosPage, setSosPage] = useState(1);
   const qc = useQueryClient();
@@ -273,8 +275,8 @@ export default function AdminPanel({ open, onClose }) {
   });
 
   const { data: incidentsData, isLoading: loadingIncidents } = useQuery({
-    queryKey: ['admin', 'incidents', incidentPage],
-    queryFn: () => adminApi.getIncidents({ page: incidentPage, limit: 10 }),
+    queryKey: ['admin', 'incidents', incidentPage, reviewOnly],
+    queryFn: () => adminApi.getIncidents({ page: incidentPage, limit: 10, ...(reviewOnly && { review: true }) }),
     enabled: open && activeTab === 'incidents',
   });
 
@@ -396,7 +398,7 @@ export default function AdminPanel({ open, onClose }) {
               </div>
 
               {/* Tabs */}
-              <div className="flex gap-1 p-3 border-b border-border/8 flex-shrink-0 overflow-x-auto scrollbar-hide">
+              <div className="admin-tabs flex gap-1 p-3 border-b border-border/8 flex-shrink-0 overflow-x-auto scrollbar-hide">
                 {TABS.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
@@ -411,11 +413,11 @@ export default function AdminPanel({ open, onClose }) {
               </div>
 
               {/* Content */}
-              <div className="flex-1 overflow-y-auto p-5 scrollbar-thin">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 scrollbar-thin">
                 {/* Overview */}
                 {activeTab === 'overview' && (
                   <div className="space-y-5">
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    <div className="fluid-grid [--fluid-min:9rem] gap-3">
                       <StatCard label="Total Users" value={stats?.totalUsers} icon={Users} color="#8B5CF6" />
                       <StatCard label="Active Users" value={stats?.activeUsers} icon={Users} color="#10B981" />
                       <StatCard label="Total Reports" value={stats?.totalIncidents} icon={AlertTriangle} color="#3B82F6" />
@@ -426,7 +428,7 @@ export default function AdminPanel({ open, onClose }) {
                       <StatCard label="Unresolved SOS" value={stats?.unresolvedSos} icon={AlertTriangle} color="#EF4444" />
                     </div>
 
-                    <div className="grid md:grid-cols-3 gap-4">
+                    <div className="fluid-grid [--fluid-min:14rem] gap-4">
                       <button
                         onClick={() => setActiveTab('incidents')}
                         className="flex items-center justify-between p-4 bg-foreground/4 border border-border/8 rounded-2xl hover:bg-foreground/7 hover:border-border/15 transition-all text-left"
@@ -483,6 +485,10 @@ export default function AdminPanel({ open, onClose }) {
                 {/* Incidents */}
                 {activeTab === 'incidents' && (
                   <div className="space-y-3 h-full flex flex-col">
+                    <label className="flex items-center gap-2 text-xs text-foreground/80">
+                      <input type="checkbox" checked={reviewOnly} onChange={e => { setReviewOnly(e.target.checked); setIncidentPage(1); }} />
+                      Needs review only
+                    </label>
                     {loadingIncidents ? (
                       <div className="py-12 flex justify-center">
                         <div className="w-7 h-7 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
